@@ -121,14 +121,41 @@
     for (i = 0; i < m - 1; i++) for (j = 0; j < seg; j++) { var A = i * (seg + 1) + j, B = A + seg + 1; g.i.push(A, B, A + 1, A + 1, B, B + 1); }
     return g;
   }
+  function sgn(x) { return x < 0 ? -1 : 1; }
+  function spw(x, e) { return sgn(x) * Math.pow(Math.abs(x), e); }
+  /* loft: superellipse cross-sections along Y  [y, halfW(x), halfD(z), exponent n (2 ellipse, 4 rounded-box), offX, offZ] */
+  function loft(secs, seg) {
+    var g = mk(), m = secs.length, Wd = seg + 1, i, k, c; if (m < 2) return g;
+    for (i = 0; i < m; i++) { var s = secs[i], e = 2 / Math.max(.8, Math.min(12, s[3])); for (k = 0; k <= seg; k++) { var a = k / seg * Math.PI * 2; g.p.push(s[1] * spw(Math.cos(a), e) + s[4], s[0], s[2] * spw(Math.sin(a), e) + s[5]); g.n.push(0, 0, 0); } }
+    for (i = 0; i < m - 1; i++) for (k = 0; k < seg; k++) { var a0 = i * Wd + k, b0 = a0 + Wd; g.i.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1); }
+    for (i = 0; i < g.i.length; i += 3) { var A = g.i[i] * 3, B = g.i[i + 1] * 3, C = g.i[i + 2] * 3, u = [g.p[B] - g.p[A], g.p[B + 1] - g.p[A + 1], g.p[B + 2] - g.p[A + 2]], v = [g.p[C] - g.p[A], g.p[C + 1] - g.p[A + 1], g.p[C + 2] - g.p[A + 2]], n = cross(u, v); [A, B, C].forEach(function (q) { g.n[q] += n[0]; g.n[q + 1] += n[1]; g.n[q + 2] += n[2]; }); }
+    for (i = 0; i < m; i++) { var q0 = i * Wd * 3, q1 = (i * Wd + seg) * 3; for (c = 0; c < 3; c++) { var sm = g.n[q0 + c] + g.n[q1 + c]; g.n[q0 + c] = g.n[q1 + c] = sm; } }
+    for (i = 0; i < g.n.length; i += 3) { var l = Math.sqrt(g.n[i] * g.n[i] + g.n[i + 1] * g.n[i + 1] + g.n[i + 2] * g.n[i + 2]) || 1; g.n[i] /= l; g.n[i + 1] /= l; g.n[i + 2] /= l; }
+    [0, m - 1].forEach(function (ri) {
+      var sc = secs[ri]; if (sc[1] < .004 || sc[2] < .004) return; var base = g.p.length / 3, ny = ri === 0 ? -1 : 1; g.p.push(sc[4], sc[0], sc[5]); g.n.push(0, ny, 0);
+      for (var kk = 0; kk <= seg; kk++) { var o = (ri * Wd + kk) * 3; g.p.push(g.p[o], g.p[o + 1], g.p[o + 2]); g.n.push(0, ny, 0); }
+      for (kk = 0; kk < seg; kk++) g.i.push(base, base + 1 + kk + 1, base + 1 + kk);
+    });
+    return g;
+  }
+  /* superellipsoid: rounded boxes, pillows, cabins, panels (sq 2 = ellipsoid, 4 = soft box, 8 = almost a box) */
+  function roundShape(sx, sy, sz, sq, seg) {
+    var g = mk(), nu = Math.max(10, seg), nv = Math.max(8, Math.round(seg / 2)), e = 2 / Math.max(.8, Math.min(12, sq)), i, j, a = sx / 2, b = sy / 2, c = sz / 2;
+    for (j = 0; j <= nv; j++) { var v = -Math.PI / 2 + j / nv * Math.PI, cv = Math.cos(v), sv = Math.sin(v); for (i = 0; i <= nu; i++) { var u = i / nu * Math.PI * 2, cu = Math.cos(u), su = Math.sin(u); g.p.push(a * spw(cv, e) * spw(cu, e), b * spw(sv, e), c * spw(cv, e) * spw(su, e)); var nx = spw(cv, 2 - e) * spw(cu, 2 - e) / a, ny = spw(sv, 2 - e) / b, nz = spw(cv, 2 - e) * spw(su, 2 - e) / c, l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; g.n.push(nx / l, ny / l, nz / l); } }
+    for (j = 0; j < nv; j++) for (i = 0; i < nu; i++) { var p0 = j * (nu + 1) + i, p1 = p0 + nu + 1; g.i.push(p0, p1, p0 + 1, p0 + 1, p1, p1 + 1); }
+    return g;
+  }
+  function gearPoly(N, r, rin) { var pts = [], i, w = Math.PI * 2 / N; for (i = 0; i < N; i++) { var a = i * w; [[0, rin], [.12, rin], [.24, r], [.44, r], [.56, rin]].forEach(function (q) { pts.push([Math.cos(a + q[0] * w) * q[1], Math.sin(a + q[0] * w) * q[1]]); }); } return pts; }
   function bbox(g) { var lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], i; for (i = 0; i < g.p.length; i += 3) for (var k = 0; k < 3; k++) { var v = g.p[i + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } return [lo, hi]; }
 
   /* ================================================================ spec → instances */
   var LIM = { parts: 160, inst: 700, tris: 700000 };
+  var GC = {};
   function build(spec) {
-    var inst = [], tris = 0, cache = {};
+    var inst = [], tris = 0, cache = GC;
+    if (Object.keys(GC).length > 320) { for (var kk in GC) delete GC[kk]; }
     function geo(p) {
-      var t = String(p.t || p.type || "box").toLowerCase(), seg = Math.max(3, Math.min(96, Math.round(num(p.seg, t === "box" ? 4 : 48)))), key = JSON.stringify([t, p.r, p.rt, p.rb, p.h, p.R, p.size, p.profile, p.shape, p.depth, p.path, seg, p.flat]);
+      var t = String(p.t || p.type || "box").toLowerCase(), seg = Math.max(3, Math.min(96, Math.round(num(p.seg, t === "box" ? 4 : 48)))), key = JSON.stringify([t, p.r, p.rt, p.rb, p.h, p.R, p.size, p.profile, p.shape, p.depth, p.path, seg, p.flat, p.sections || p.secs, p.sq, p.teeth, p.rin]);
       if (cache[key]) return cache[key]; var g;
       if (t === "lathe") g = lathe(profileOf(spec, p.profile), seg, p.flat != null ? p.flat : seg <= 8);
       else if (t === "cylinder" || t === "cone" || t === "prism") { var h = num(p.h, 1), rb = num(p.rb != null ? p.rb : p.r, .5), rt = t === "cone" ? 0 : num(p.rt != null ? p.rt : p.r, rb); if (p.rt != null && t === "cone") rt = num(p.rt, 0); g = lathe([[0, -h / 2], [rb, -h / 2], [rt, h / 2], [0, h / 2]], seg, p.flat != null ? p.flat : seg <= 8); }
@@ -136,6 +163,9 @@
       else if (t === "capsule") g = lathe(profileOf(spec, "capsule(" + num(p.r, .3) + "," + num(p.h, 1.2) + ")").map(function (q) { return [q[0], q[1] - num(p.h, 1.2) / 2]; }), seg, false, 60);
       else if (t === "torus" || t === "ring") g = torus(num(p.R, .5), num(p.r, .06), Math.max(12, seg), 14);
       else if (t === "extrude" || t === "fin" || t === "plate") { var sh = (p.shape || [[0, 0], [1, 0], [0, 1]]).map(function (q) { return [num(q[0], 0), num(q[1], 0)]; }); g = extrude(sh, num(p.depth, .05)); }
+      else if (t === "loft" || t === "body" || t === "hull") { var ss = (p.sections || p.secs || []).map(function (q) { return Array.isArray(q) ? [num(q[0], 0), num(q[1], .5), num(q[2], num(q[1], .5)), num(q[3], 2), num(q[4], 0), num(q[5], 0)] : [num(q.y, 0), num(q.w, .5), num(q.d, num(q.w, .5)), num(q.n, 2), num(q.ox, 0), num(q.oz, 0)]; }).sort(function (a, b) { return a[0] - b[0]; }); g = loft(ss, Math.max(12, Math.min(64, seg))); }
+      else if (t === "round" || t === "blob" || t === "pillow") { var rs = Array.isArray(p.size) ? p.size : [num(p.size, 1), num(p.size, 1), num(p.size, 1)]; g = roundShape(num(rs[0], 1), num(rs[1], num(rs[0], 1)), num(rs[2], num(rs[0], 1)), num(p.sq, 4), Math.max(16, Math.min(64, seg))); }
+      else if (t === "gear" || t === "cog") { var gr = num(p.r, .5); g = extrude(gearPoly(Math.max(6, Math.min(40, Math.round(num(p.teeth, 12)))), gr, num(p.rin, gr * .84)), num(p.depth, .12)); }
       else if (t === "tube" || t === "pipe") { var pa = (p.path || [[0, 0, 0], [0, 1, 0]]).map(function (q) { return [num(q[0], 0), num(q[1], 0), num(q[2], 0)]; }); g = tube(pa, p.r != null ? p.r : .05, Math.max(6, Math.min(24, seg))); }
       else { var sz = Array.isArray(p.size) ? p.size : [num(p.size, 1), num(p.size, 1), num(p.size, 1)]; g = box(num(sz[0], 1), num(sz[1], num(sz[0], 1)), num(sz[2], num(sz[0], 1))); }
       return (cache[key] = { g: g, bb: bbox(g) });
@@ -163,7 +193,7 @@
     });
     // world bbox
     var lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-    inst.forEach(function (it) { var b = it.bb, c = 0; for (; c < 8; c++) { var w = M4.pt(it.M, [c & 1 ? b[1][0] : b[0][0], c & 2 ? b[1][1] : b[0][1], c & 4 ? b[1][2] : b[0][2]]); for (var k = 0; k < 3; k++) { if (w[k] < lo[k]) lo[k] = w[k]; if (w[k] > hi[k]) hi[k] = w[k]; } } it.cen = M4.pt(it.M, [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2, (b[0][2] + b[1][2]) / 2]); });
+    inst.forEach(function (it) { var b = it.bb, c = 0; for (; c < 8; c++) { var w = M4.pt(it.M, [c & 1 ? b[1][0] : b[0][0], c & 2 ? b[1][1] : b[0][1], c & 4 ? b[1][2] : b[0][2]]); for (var k = 0; k < 3; k++) { if (w[k] < lo[k]) lo[k] = w[k]; if (w[k] > hi[k]) hi[k] = w[k]; } } var wy0 = 1e9, wy1 = -1e9, cc; for (cc = 0; cc < 8; cc++) { var wp = M4.pt(it.M, [cc & 1 ? b[1][0] : b[0][0], cc & 2 ? b[1][1] : b[0][1], cc & 4 ? b[1][2] : b[0][2]]); if (wp[1] < wy0) wy0 = wp[1]; if (wp[1] > wy1) wy1 = wp[1]; } it.wy = [wy0, wy1]; it.cen = M4.pt(it.M, [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2, (b[0][2] + b[1][2]) / 2]); });
     if (!inst.length) throw new Error("no parts");
     return { inst: inst, lo: lo, hi: hi, tris: tris, nparts: parts.length };
   }
@@ -171,7 +201,7 @@
   /* ================================================================ shaders */
   var VS = "attribute vec3 aPos;attribute vec3 aNor;uniform mat4 uVP;uniform mat4 uM;uniform mat3 uN;uniform float uFlip;varying vec3 vW;varying vec3 vN;varying vec3 vL;void main(){vec4 w=uM*vec4(aPos,1.);vec3 n=normalize(uN*aNor);if(uFlip>.5){w.y=-w.y;n.y=-n.y;}vW=w.xyz;vN=n;vL=aPos;gl_Position=uVP*w;}";
   var FS = "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n" +
-    "varying vec3 vW;varying vec3 vN;varying vec3 vL;uniform vec3 uCam;uniform vec3 uAlb;uniform float uMetal;uniform float uRough;uniform vec3 uEmis;uniform float uAlpha;uniform float uGlass;uniform float uFlip;uniform float uFade;uniform float uH;uniform float uTime;uniform float uMode;uniform vec3 uSky;uniform vec3 uHor;uniform vec3 uGnd;uniform vec3 uBandC0;uniform vec3 uBandC1;uniform vec3 uBandC2;uniform vec3 uBandC3;uniform vec4 uBand;uniform vec4 uBandB;uniform vec2 uPanel;uniform float uPanelR;uniform float uFloor;uniform vec3 uFloorC;uniform float uSize;\n" +
+    "varying vec3 vW;varying vec3 vN;varying vec3 vL;uniform vec3 uCam;uniform vec3 uAlb;uniform float uMetal;uniform float uRough;uniform vec3 uEmis;uniform float uAlpha;uniform float uGlass;uniform float uFlip;uniform float uFade;uniform float uH;uniform float uTime;uniform float uMode;uniform vec3 uSky;uniform vec3 uHor;uniform vec3 uGnd;uniform vec3 uBandC0;uniform vec3 uBandC1;uniform vec3 uBandC2;uniform vec3 uBandC3;uniform vec4 uBand;uniform vec4 uBandB;uniform vec2 uPanel;uniform float uPanelR;uniform float uFloor;uniform vec3 uFloorC;uniform float uSize;uniform float uClip;uniform float uBlue;\n" +
     "float lobe(vec3 d,vec3 l,float p){return pow(max(dot(d,normalize(l)),0.),p);}\n" +
     "vec3 env(vec3 d,float r){float h=d.y;vec3 c;if(h>=0.){c=mix(uHor,uSky,smoothstep(0.,.9,h));}else{c=mix(uHor*.55,uGnd,smoothstep(0.,-.7,h));}float sh=mix(1.,.0,r);float p1=mix(220.,3.,r*r),p2=mix(90.,2.5,r*r);\n" +
     "if(uMode<.5){c+=vec3(1.,.93,.82)*3.2*lobe(d,vec3(.55,.75,.45),p1)*mix(1.,.45,r);c+=vec3(.7,.82,1.)*1.6*lobe(d,vec3(-.7,.35,.5),p2)*mix(1.,.5,r);c+=vec3(1.)*2.3*lobe(d,vec3(-.2,.5,-.85),p2)*mix(1.,.5,r);float strip=smoothstep(.9,.97,h)*mix(1.,.4,r);c+=vec3(1.)*1.4*strip;}\n" +
@@ -182,6 +212,7 @@
     "vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}\n" +
     "void main(){\n" +
     "if(uFloor>.5){float d=length(vW.xz)/uSize;float a=(1.-smoothstep(.15,1.,d))*.92;if(uFloor>1.5){float s=length(vW.xz/vec2(uSize*.16,uSize*.16));a=.62*(1.-smoothstep(.0,1.,s));gl_FragColor=vec4(0.,0.,0.,a);return;}gl_FragColor=vec4(uFloorC,a);return;}\n" +
+    "float wy_=uFlip>.5?-vW.y:vW.y;if(wy_>uClip)discard;if(uBlue>.001){float pu=.72+.28*sin(uTime*16.+vW.x*11.+vW.z*9.);gl_FragColor=vec4(vec3(1.,.8,.38)*pu*1.3,.92*uBlue);return;}\n" +
     "vec3 N=normalize(vN);vec3 V=normalize(uCam-vW);if(dot(N,V)<0.)N=-N;float NV=max(dot(N,V),1e-3);vec3 alb=uAlb;float rough=uRough;float metal=uMetal;\n" +
     "float yy=vL.y;\n" +
     "if(uBandB.x>.5){if(yy>=uBand.x&&yy<=uBand.y)alb=uBandC0;}if(uBandB.y>.5){if(yy>=uBand.z&&yy<=uBand.w)alb=uBandC1;}if(uBandB.z>.5){if(yy>=uBandB.w&&yy<=uBandB.w+uPanelR)alb=uBandC2;}\n" +
@@ -215,19 +246,22 @@
     function sh(t, s) { var o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error("shader: " + gl.getShaderInfoLog(o)); return o; }
     var pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.bindAttribLocation(pr, 0, "aPos"); gl.bindAttribLocation(pr, 1, "aNor"); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error("link: " + gl.getProgramInfoLog(pr));
-    gl.useProgram(pr); var U = {}; ["uVP", "uM", "uN", "uFlip", "uCam", "uAlb", "uMetal", "uRough", "uEmis", "uAlpha", "uGlass", "uFade", "uH", "uTime", "uMode", "uSky", "uHor", "uGnd", "uBandC0", "uBandC1", "uBandC2", "uBandC3", "uBand", "uBandB", "uPanel", "uPanelR", "uFloor", "uFloorC", "uSize"].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
-    var state = { look: opts.look || spec.env || "studio", yaw: .6, pitch: .22, dist: 1, auto: true, wire: false, expl: 0, idle: 0, t0: performance.now(), dead: false, build: null }, model = null, bufs = [], floorBuf = null, discBuf = null;
-    function dispose() { bufs.forEach(function (b) { gl.deleteBuffer(b.p); gl.deleteBuffer(b.n); gl.deleteBuffer(b.i); if (b.w) gl.deleteBuffer(b.w); }); bufs = []; }
+    gl.useProgram(pr); var U = {}; ["uVP", "uM", "uN", "uFlip", "uCam", "uAlb", "uMetal", "uRough", "uEmis", "uAlpha", "uGlass", "uFade", "uH", "uTime", "uMode", "uSky", "uHor", "uGnd", "uBandC0", "uBandC1", "uBandC2", "uBandC3", "uBand", "uBandB", "uPanel", "uPanelR", "uFloor", "uFloorC", "uSize", "uClip", "uBlue"].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
+    var state = { look: opts.look || spec.env || "studio", yaw: .6, pitch: .22, dist: 1, auto: true, wire: false, expl: 0, idle: 0, t0: performance.now(), dead: false, build: null, bornMap: {}, sm: null, distT: null }, model = null, bufs = [], floorBuf = null, discBuf = null;
+    function dispose() { bmap = new Map(); bufs.forEach(function (b) { gl.deleteBuffer(b.p); gl.deleteBuffer(b.n); gl.deleteBuffer(b.i); if (b.w) gl.deleteBuffer(b.w); }); bufs = []; }
     function upload(g) { var P = gl.createBuffer(), N = gl.createBuffer(), I = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, P); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.p), gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, N); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.n), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, I); var big = g.p.length / 3 > 65535; if (big && !u32) throw new Error("mesh too large"); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, big ? new Uint32Array(g.i) : new Uint16Array(g.i), gl.STATIC_DRAW); return { p: P, n: N, i: I, cnt: g.i.length, type: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, g: g }; }
     function wireOf(b) { if (b.w) return; var g = b.g, set = {}, ed = [], i; for (i = 0; i < g.i.length; i += 3) for (var k = 0; k < 3; k++) { var a = g.i[i + k], c = g.i[i + (k + 1) % 3], key = a < c ? a + "_" + c : c + "_" + a; if (!set[key]) { set[key] = 1; ed.push(a, c); } } b.w = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b.w); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, b.type === gl.UNSIGNED_INT ? new Uint32Array(ed) : new Uint16Array(ed), gl.STATIC_DRAW); b.wc = ed.length; }
     var fl = (function () { var g = mk(), N = 48, i; g.p.push(0, 0, 0); g.n.push(0, 1, 0); for (i = 0; i <= N; i++) { var a = i / N * Math.PI * 2; g.p.push(Math.cos(a), 0, Math.sin(a)); g.n.push(0, 1, 0); } for (i = 1; i <= N; i++) g.i.push(0, i + 1, i); return g; })();
-    function setModel(sp) {
-      var m = build(sp); dispose(); model = m; model.bufs = []; var seen = new Map();
-      m.inst.forEach(function (it) { var b = seen.get(it.g); if (!b) { b = upload(it.g); seen.set(it.g, b); bufs.push(b); } it.buf = b; });
+    var bmap = new Map();
+    function setModel(sp, live) {
+      var m = build(sp); model = m; model.bufs = [];
+      m.inst.forEach(function (it) { var b = bmap.get(it.g); if (!b) { b = upload(it.g); bmap.set(it.g, b); bufs.push(b); } it.buf = b; if (live) { if (state.bornMap[it.pi] == null) state.bornMap[it.pi] = performance.now(); it.born = state.bornMap[it.pi]; } else it.born = 0; });
       var c = [(m.lo[0] + m.hi[0]) / 2, (m.lo[1] + m.hi[1]) / 2, (m.lo[2] + m.hi[2]) / 2], size = Math.max(m.hi[0] - m.lo[0], m.hi[1] - m.lo[1], m.hi[2] - m.lo[2]) || 1;
-      model.c = c; model.size = size; model.h = m.hi[1] - m.lo[1]; model.foot = Math.max(m.hi[0] - m.lo[0], m.hi[2] - m.lo[2]) / 2 + size * .02; model.floorY = m.lo[1];
-      state.dist = size * 2.25; state.base = state.dist; if (!floorBuf) { floorBuf = upload(fl); }
-      paintBg(); if (opts.build) api && api.replay(opts); return m;
+      model.c = c; model.size = size; model.h = m.hi[1] - m.lo[1]; model.foot = Math.max(m.hi[0] - m.lo[0], m.hi[2] - m.lo[2]) / 2 + size * .02; model.floorY = m.lo[1]; model.tc = [c[0], c[1] - m.lo[1], c[2]];
+      var oldBase = state.base || 0, ratio = oldBase ? state.dist / oldBase : 1; state.base = size * 2.25;
+      if (live && oldBase) state.distT = state.base * ratio; else { state.dist = state.base; state.distT = null; }
+      if (!floorBuf) { floorBuf = upload(fl); }
+      paintBg(); if (opts.build && !live) api && api.replay(opts); return m;
     }
     function paintBg() {
       var L = LOOKS[state.look] || LOOKS.studio, w = host.clientWidth || 300, h = host.clientHeight || 300, dpr = Math.min(2, window.devicePixelRatio || 1); bg.width = w * dpr; bg.height = h * dpr; var c = bg.getContext("2d"); c.scale(dpr, dpr);
@@ -250,27 +284,44 @@
     }
     function frame(now) {
       if (state.dead) return; var t = (now - state.t0) / 1000;
-      if (!host.isConnected) { state.dead = true; return; }
+      if (!host.isConnected) { state.dc = state.dc || now; if (now - state.dc > 5000) { state.dead = true; return; } requestAnimationFrame(frame); return; } state.dc = 0;
       var vis = host.getBoundingClientRect(); if (vis.bottom < -50 || vis.top > innerHeight + 50 || D.hidden) { requestAnimationFrame(frame); return; }
       resize(); if (!model) { requestAnimationFrame(frame); return; }
       if (state.auto && now - state.idle > 1800) state.yaw += .0042;
-      var L = LOOKS[state.look] || LOOKS.studio, W_ = canvas.width, H_ = canvas.height, asp = W_ / H_, fovy = (asp < .9 ? 46 : 36) * Math.PI / 180, d = state.dist, cy = model.c[1] - model.floorY, ey = cy + Math.sin(state.pitch) * d, er = Math.cos(state.pitch) * d;
-      var eye = [model.c[0] + Math.sin(state.yaw) * er, ey, model.c[2] + Math.cos(state.yaw) * er], tgt = [model.c[0], cy - model.size * .02, model.c[2]];
+      var L = LOOKS[state.look] || LOOKS.studio, W_ = canvas.width, H_ = canvas.height, asp = W_ / H_, fovy = (asp < .9 ? 46 : 36) * Math.PI / 180, d = state.dist;
+      if (state.distT != null) { if (now - state.idle < 400) state.distT = null; else state.dist += (state.distT - state.dist) * .07; d = state.dist; }
+      var tc = model.tc || [model.c[0], model.c[1] - model.floorY, model.c[2]]; if (!state.sm) state.sm = tc.slice(); else for (var q_ = 0; q_ < 3; q_++) state.sm[q_] += (tc[q_] - state.sm[q_]) * .09;
+      var cy = state.sm[1], ey = cy + Math.sin(state.pitch) * d, er = Math.cos(state.pitch) * d;
+      var eye = [state.sm[0] + Math.sin(state.yaw) * er, ey, state.sm[2] + Math.cos(state.yaw) * er], tgt = [state.sm[0], cy - model.size * .02, state.sm[2]];
       var VP = M4.mul(M4.persp(fovy, asp, model.size * .05, model.size * 40), M4.look(eye, tgt, [0, 1, 0]));
       gl.viewport(0, 0, W_, H_); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.CULL_FACE);
       gl.useProgram(pr); gl.uniformMatrix4fv(U.uVP, false, VP); gl.uniform3fv(U.uCam, eye); gl.uniform1f(U.uTime, t); gl.uniform1f(U.uMode, L.mode); gl.uniform3fv(U.uSky, L.sky); gl.uniform3fv(U.uHor, L.hor); gl.uniform3fv(U.uGnd, L.gnd); gl.uniform1f(U.uH, model.h); gl.uniform1f(U.uFloor, 0);
       // model sits on y = floorY; shift world so that floor is y=0 by translating model matrices once (done via base offset)
       var lift = -model.floorY, ins = model.inst;
       var saveC = model.c; model.c = [saveC[0], saveC[1] + lift, saveC[2]];
-      var bd = null, B = state.build;
+      var B = state.build;
       if (B) {
         if (B.t0 == null) B.t0 = now;
-        var el = (now - B.t0) / 1000, idx = Math.min(model.nparts - 1, Math.floor(el / B.per)); bd = { el: el, per: B.per, pop: Math.min(.8, B.per * 1.6) };
+        var idx = Math.min(model.nparts - 1, Math.max(0, Math.floor((now - B.t0) / (B.per * 1000))));
         if (idx !== B.last) { B.last = idx; try { B.onStep && B.onStep(idx, model.nparts, nameOf(idx)); } catch (e) {} }
-        if (el > B.per * model.nparts + bd.pop) { state.build = null; bd = null; try { B.onDone && B.onDone(); } catch (e) {} }
+        if (now - B.t0 > (B.per * (model.nparts - 1) + 1.75) * 1000) { state.build = null; B = null; try { var Bd = state.lastB; Bd && Bd.onDone && Bd.onDone(); } catch (e) {} }
+        else state.lastB = B;
       }
       function nameOf(i) { for (var j = 0; j < ins.length; j++) if (ins[j].pi === i) return ins[j].nm; return ""; }
-      function drawAll(flip, fade, alphaPass) { ins.forEach(function (it) { var tr = it.mat.alpha < 1 || it.mat.glass; if (alphaPass ? !tr : tr) return; var M0 = it.M, c0 = it.cen, MM = M0, k = 1, dy = 0; if (bd) { var ti = bd.el - it.pi * bd.per; if (ti <= 0) return; var q = Math.min(1, ti / bd.pop), e = q - 1; k = Math.max(.001, 1 + 2.2 * e * e * e + 1.2 * e * e); dy = (1 - q) * model.size * .22; MM = M4.mul(M4.T(c0[0], c0[1], c0[2]), M4.mul(M4.S(k, k, k), M4.mul(M4.T(-c0[0], -c0[1], -c0[2]), M0))); } it.M = M4.mul(M4.T(0, lift + dy, 0), MM); it.cen = [c0[0], c0[1] + lift + dy, c0[2]]; draw(it, VP, t, flip, fade, state.wire); it.M = M0; it.cen = c0; }); }
+      function ageOf(it) { var b = B ? B.t0 + it.pi * B.per * 1000 : it.born; return b ? (now - b) / 1000 : 99; }
+      function placed(it, fn) { var M0 = it.M, c0 = it.cen; it.M = M4.mul(M4.T(0, lift, 0), M0); it.cen = [c0[0], c0[1] + lift, c0[2]]; fn(); it.M = M0; it.cen = c0; }
+      function drawAll(flip, fade, alphaPass) {
+        ins.forEach(function (it) {
+          var tr = it.mat.alpha < 1 || it.mat.glass; if (alphaPass ? !tr : tr) return; var a = ageOf(it); if (a < 0) return; var clip = 1e5;
+          if (a < 1.6) { var f = Math.max(0, Math.min(1, (a - .55) / 1.0)); if (f <= 0) return; clip = it.wy[0] + lift + (it.wy[1] - it.wy[0]) * f * 1.03 + .0001; }
+          gl.uniform1f(U.uClip, clip); placed(it, function () { draw(it, VP, t, flip, fade, state.wire); });
+        }); gl.uniform1f(U.uClip, 1e5);
+      }
+      function wirePass() {
+        if (state.wire) return; var any = false; gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+        ins.forEach(function (it) { var a = ageOf(it); if (a < 0 || a >= 1.6) return; var f = Math.max(0, Math.min(1, a / .7)); gl.uniform1f(U.uClip, it.wy[0] + lift + (it.wy[1] - it.wy[0]) * f + .0001); gl.uniform1f(U.uBlue, a < 1.2 ? 1 : Math.max(0, (1.6 - a) / .4)); placed(it, function () { draw(it, VP, t, false, 1, true); }); });
+        gl.uniform1f(U.uBlue, 0); gl.uniform1f(U.uClip, 1e5); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+      }
       // 1) mirror reflection (opaque parts only, fading)
       if (!state.wire && !opts.noFloor) { gl.depthMask(true); gl.cullFace(gl.FRONT); drawAll(true, .32, false); }
       // 2) floor + contact shadow
@@ -279,7 +330,7 @@
       if (!state.wire && !opts.noFloor) { floorDraw(1, model.size * 3.2); gl.uniform3fv(U.uFloorC, [0, 0, 0]); floorDraw(2, Math.max(model.foot * 5.2, model.size * .5)); }
       gl.uniform1f(U.uFloor, 0);
       // 3) opaque then transparent
-      gl.depthMask(true); drawAll(false, 1, false); gl.depthMask(false); drawAll(false, 1, true); gl.depthMask(true);
+      gl.uniform1f(U.uClip, 1e5); gl.uniform1f(U.uBlue, 0); gl.depthMask(true); drawAll(false, 1, false); gl.depthMask(false); drawAll(false, 1, true); gl.depthMask(true); wirePass();
       model.c = saveC; requestAnimationFrame(frame);
     }
     // interaction
@@ -292,7 +343,7 @@
     canvas.addEventListener("webglcontextlost", function (e) { e.preventDefault(); state.dead = true; host.setAttribute("data-lost", "1"); });
     if (window.ResizeObserver) new ResizeObserver(function () { resize(); }).observe(host);
     var api = {
-      state: state, replay: function (cb) { if (!model) return; state.build = { t0: null, per: Math.max(.28, Math.min(.7, 7 / Math.max(1, model.nparts))), last: -1, onStep: cb && cb.onStep, onDone: cb && cb.onDone }; state.yaw = .6; }, set: setModel, look: function (l) { state.look = l; paintBg(); }, auto: function (v) { state.auto = v; }, wire: function (v) { state.wire = v; }, explode: function (v) { state.expl = v; },
+      state: state, replay: function (cb) { if (!model) return; state.build = { t0: null, per: Math.max(.28, Math.min(.7, 7 / Math.max(1, model.nparts))), last: -1, onStep: cb && cb.onStep, onDone: cb && cb.onDone }; state.yaw = .6; }, set: setModel, live: function (sp) { var m = setModel(sp, true); var mx = -1, nm = ''; m.inst.forEach(function (it) { if (it.pi > mx) { mx = it.pi; nm = it.nm; } }); return { n: m.nparts, name: nm }; }, look: function (l) { state.look = l; paintBg(); }, auto: function (v) { state.auto = v; }, wire: function (v) { state.wire = v; }, explode: function (v) { state.expl = v; },
       png: function () { var o = D.createElement("canvas"); o.width = canvas.width; o.height = canvas.height; var c = o.getContext("2d"); c.drawImage(bg, 0, 0, o.width, o.height); c.drawImage(canvas, 0, 0); return o.toDataURL("image/png"); },
       stats: function () { return model ? { parts: model.inst.length, tris: model.tris } : {}; },
       destroy: function () { state.dead = true; try { gl.getExtension("WEBGL_lose_context") && gl.getExtension("WEBGL_lose_context").loseContext(); } catch (e) {} }
@@ -314,10 +365,12 @@
     '{"n":"window rim","t":"torus","R":0.2,"r":0.03,"pos":[0,4.6,0.62],"rot":[90,0,0],"color":"#2a2c33","metal":0.9,"rough":0.3},' +
     '{"n":"exhaust glow","t":"cone","rb":0.42,"h":1.9,"pos":[0,-0.55,0],"rot":[180,0,0],"color":"#ff8a3d","emissive":"#ff7a1f","glow":2.4,"opacity":0.75,"anim":"flicker"},' +
     '{"n":"exhaust core","t":"cone","rb":0.22,"h":1.3,"pos":[0,-0.2,0],"rot":[180,0,0],"color":"#fff1c8","emissive":"#fff0b0","glow":3,"opacity":0.9,"anim":"flicker"}]}';
-  var PROMPT = "3D MODELS: when the user asks you to draw, design, build or show a physical OBJECT, vehicle, creature, building, machine, product or scene (rocket, car, house, chair, robot, plane, lamp…) reply with ONE short friendly line in THEIR language, then exactly one fenced block ```model3d containing ONLY valid JSON (no comments). The app renders it as a real, rotatable, lit 3D model with metal/glass/emissive materials. Do NOT use the imagine block or SVG for these requests (only for posters, photos, wallpapers, logos, avatars, portraits). " +
+  var EXAMPLE2 = "{\"title\":\"Sports coupe\",\"env\":\"studio\",\"parts\":[{\"n\":\"underbody\",\"t\":\"box\",\"size\":[1.7,0.14,4.0],\"pos\":[0,0.2,0],\"color\":\"#121317\",\"rough\":0.8},{\"n\":\"body shell\",\"t\":\"loft\",\"rot\":[90,0,0],\"seg\":48,\"color\":\"#c8102e\",\"metal\":0.6,\"rough\":0.2,\"sections\":[[-2.15,0.5,0.14,3,0,-0.5],[-1.9,0.82,0.26,3.2,0,-0.52],[-1.0,0.92,0.3,3.4,0,-0.55],[0,0.94,0.3,3.4,0,-0.55],[1.0,0.92,0.28,3.4,0,-0.56],[1.9,0.82,0.22,3.2,0,-0.5],[2.15,0.5,0.13,3,0,-0.46]]},{\"n\":\"cabin\",\"t\":\"round\",\"size\":[1.5,0.62,2.0],\"sq\":3.2,\"pos\":[0,0.98,-0.2],\"color\":\"#b30e28\",\"metal\":0.6,\"rough\":0.2},{\"n\":\"glass canopy\",\"t\":\"round\",\"size\":[1.54,0.5,1.7],\"sq\":4,\"pos\":[0,0.99,-0.15],\"glass\":true,\"color\":\"#8fb8d8\",\"opacity\":0.3},{\"n\":\"hood vent\",\"t\":\"box\",\"size\":[0.5,0.02,0.7],\"pos\":[0,0.8,1.2],\"color\":\"#121317\",\"rough\":0.5},{\"n\":\"front tires\",\"t\":\"cylinder\",\"r\":0.37,\"h\":0.3,\"pos\":[0.9,0.37,1.3],\"rot\":[0,0,90],\"color\":\"#16171b\",\"rough\":0.85,\"mirror\":\"x\",\"seg\":40},{\"n\":\"rear tires\",\"t\":\"cylinder\",\"r\":0.38,\"h\":0.32,\"pos\":[0.9,0.38,-1.3],\"rot\":[0,0,90],\"color\":\"#16171b\",\"rough\":0.85,\"mirror\":\"x\",\"seg\":40},{\"n\":\"front rims\",\"t\":\"cylinder\",\"r\":0.24,\"h\":0.32,\"pos\":[0.92,0.37,1.3],\"rot\":[0,0,90],\"color\":\"#d8dbe2\",\"metal\":1,\"rough\":0.2,\"mirror\":\"x\",\"seg\":24},{\"n\":\"rear rims\",\"t\":\"cylinder\",\"r\":0.25,\"h\":0.34,\"pos\":[0.92,0.38,-1.3],\"rot\":[0,0,90],\"color\":\"#d8dbe2\",\"metal\":1,\"rough\":0.2,\"mirror\":\"x\",\"seg\":24},{\"n\":\"headlights\",\"t\":\"round\",\"size\":[0.36,0.14,0.2],\"sq\":3,\"pos\":[0.55,0.62,2.05],\"color\":\"#fff6d8\",\"emissive\":\"#fff0b0\",\"glow\":2,\"mirror\":\"x\"},{\"n\":\"tail lights\",\"t\":\"box\",\"size\":[0.45,0.07,0.05],\"pos\":[0.5,0.64,-2.13],\"color\":\"#ff2a2a\",\"emissive\":\"#ff1a1a\",\"glow\":2,\"mirror\":\"x\"},{\"n\":\"grille\",\"t\":\"box\",\"size\":[0.7,0.12,0.05],\"pos\":[0,0.44,2.14],\"color\":\"#0c0d10\",\"rough\":0.4},{\"n\":\"mirrors\",\"t\":\"round\",\"size\":[0.2,0.1,0.14],\"sq\":3,\"pos\":[0.82,0.95,0.45],\"color\":\"#b30e28\",\"metal\":0.6,\"rough\":0.2,\"mirror\":\"x\"},{\"n\":\"spoiler\",\"t\":\"box\",\"size\":[1.5,0.05,0.28],\"pos\":[0,0.98,-2.0],\"color\":\"#121317\",\"metal\":0.5,\"rough\":0.3},{\"n\":\"spoiler struts\",\"t\":\"box\",\"size\":[0.06,0.2,0.1],\"pos\":[0.5,0.86,-1.98],\"color\":\"#121317\",\"mirror\":\"x\"},{\"n\":\"exhaust\",\"t\":\"cylinder\",\"r\":0.06,\"h\":0.2,\"pos\":[0.3,0.28,-2.12],\"rot\":[90,0,0],\"color\":\"#b8bcc6\",\"metal\":1,\"rough\":0.25,\"mirror\":\"x\"}]}";
+  var PROMPT = "3D MODELS: when the user asks you to draw, design, build or show a physical OBJECT, vehicle, creature, building, machine, product or scene (rocket, car, house, chair, robot, plane, lamp…) reply with ONE short friendly line in THEIR language, then exactly one fenced block ```model3d containing ONLY valid JSON (no comments). The app renders it as a real, rotatable, lit 3D model and DRAWS IT LIVE part by part while you write (blueprint lines, then solid), so the ORDER of parts is the build order. Do NOT use the imagine block or SVG for these requests (only for posters, photos, wallpapers, logos, avatars, portraits). " +
     "SPEC: {\"title\":str,\"env\":\"studio|space|sunset\",\"parts\":[part,…]}. Units are metres, +Y up, the model's lowest point is auto-placed on the floor. Each part: {\"n\":name,\"t\":type,…,\"pos\":[x,y,z],\"rot\":[degX,degY,degZ],\"scale\":num|[x,y,z],\"color\":\"#rrggbb\",\"metal\":0-1,\"rough\":0.05-1,\"seg\":3-96,\"emissive\":\"#hex\",\"glow\":num,\"glass\":true,\"opacity\":0-1,\"anim\":\"spin|flicker|bob\",\"mirror\":\"x|y|z\",\"panels\":{\"ny\":rows,\"nth\":cols},\"bands\":[[y0,y1,\"#hex\"],…≤3 paint rings in the part's local Y]}. " +
-    "TYPES: cylinder{r|rb,rt,h} (centered on pos, along Y), cone{rb,h}, sphere{r}, capsule{r,h}, torus{R,r}, box{size:[x,y,z]}, lathe{profile:[[radius,y],…] or \"ogive(r,h)\" | \"dome(r)\" | \"bell(r0,r1,h)\" | \"capsule(r,h)\" | \"vase(r,h)\"} (revolved around Y from its own origin up), extrude{shape:[[x,y],…] polygon in XY,depth} for fins/wings/plates/brackets, tube{path:[[x,y,z],…],r} for pipes/cables/antennas. Repeat a part around an axis with {\"t\":\"array\",\"n\":4,\"axis\":\"y\",\"start\":deg,\"of\":{part placed at its radius}}. " +
-    "OUTPUT RULES: the ```model3d block is REQUIRED — never answer with only text like \"here is the car\". Write COMPACT minified JSON (numbers with ≤2 decimals, no indentation, no comments), at most ~45 parts (use mirror and array for symmetric/repeated parts), nothing after the block. QUALITY RULES: real proportions; build 15-60 parts with the small details that make it believable (rings, seams, panels, struts, vents, rivets via arrays, lights, windows as glass, nozzles, wheels with torus tyres + cylinder hubs, handles, antennas); use metal 0.6-1 + rough 0.2-0.45 for metal, rough 0.5-0.9 for plastic/paint/wood, glass for windows, emissive + anim for fire/lights; keep a coherent 3-colour palette; never use flat primitives alone (a rocket is NOT a square + triangle). Example (rocket): ```model3d\n" + EXAMPLE + "\n```";
+    "TYPES: cylinder{r|rb,rt,h} (centered on pos, along Y), cone{rb,h}, sphere{r}, capsule{r,h}, torus{R,r}, box{size:[x,y,z]}, lathe{profile:[[radius,y],…] or \"ogive(r,h)\" | \"dome(r)\" | \"bell(r0,r1,h)\" | \"capsule(r,h)\" | \"vase(r,h)\"} (revolved around Y from its own origin up), extrude{shape:[[x,y],…] polygon in XY,depth} for fins/wings/plates/brackets, tube{path:[[x,y,z],…],r} for pipes/cables/antennas. " +
+    "ORGANIC/CURVED TYPES (use for car bodies, fuselages, hulls, boats, animals, shoes, bottles, seats): loft{sections:[[y,halfW,halfD,sq,offX,offZ],…]} = smooth skin through cross-sections stacked along local Y (sq 2=ellipse, 3-5=rounded rectangle; offX/offZ shift a section, e.g. to drop a hood) — use rot to lay it along Z; round{size:[x,y,z],sq:2-6} = soft pillow/rounded box (cabins, seats, cushions, mirrors, headlights, helmets); gear{r,rin,teeth,h} = toothed wheel. Repeat a part around an axis with {\"t\":\"array\",\"n\":4,\"axis\":\"y\",\"start\":deg,\"of\":{part placed at its radius}} (name array parts via of.n). " +
+    "OUTPUT RULES: the ```model3d block is REQUIRED — never answer with only text like \"here is the car\". Write COMPACT minified JSON (numbers ≤2 decimals, no indentation, no comments), nothing after the block. ORDER parts like a real build: chassis/core first, then main body, then secondary shapes, then details, lights, glass, finishing touches; give every part a short descriptive name. QUALITY RULES: be ambitious and professional — 30-70 parts (mirror and array for symmetry/repeats): real proportions, panel seams, vents, struts, rivets, bolts, trims, grilles, handles, antennas, wheels with tyre + rim + hub, windows as glass, lights emissive; metal 0.6-1 + rough 0.2-0.45 for metal/paint, rough 0.5-0.9 for plastic/rubber/wood; coherent 3-colour palette plus one accent; never a toy of flat primitives (a rocket is NOT a square + triangle; a car body is a loft, not a box). Example (rocket): ```model3d\n" + EXAMPLE + "\n```  Example (car, note loft body + round cabin): ```model3d\n" + EXAMPLE2 + "\n```";
 
   /* ================================================================ chat widget */
   function parseSpec(raw) {
@@ -334,14 +387,15 @@
     var head = t.slice(0, arr + 1), body = t.slice(arr + 1, last + 1).replace(/,\s*$/, "");
     return JSON.parse((head + body + "]}").replace(/\/\/[^\n]*/g, "").replace(/,\s*([}\]])/g, "$1"));
   }
-  function sniff(str) { return /"parts"\s*:\s*\[/.test(str) && /"t"\s*:\s*"(cylinder|cone|sphere|capsule|torus|box|lathe|extrude|tube|array)"/.test(str); }
+  function sniff(str) { return /"parts"\s*:\s*\[/.test(str) && /"t"\s*:\s*"(cylinder|cone|sphere|capsule|torus|box|lathe|extrude|tube|array|loft|body|hull|round|blob|pillow|gear)"/.test(str); }
   async function ai(sys, usr) { if (typeof window.fetchAI !== "function") throw new Error("AI unavailable"); var r = await window.fetchAI([{ role: "system", content: sys }, { role: "user", content: usr }], false, false); return String(typeof r === "string" ? r : (r && r.content) || ""); }
   var CSS = ".m3{color:#F4EBDD}.m3-st{position:relative;height:min(62vh,400px);min-height:280px;overflow:hidden;border-top:1px solid rgba(255,255,255,.08);border-bottom:1px solid rgba(255,255,255,.08);background:#0c0a08}.m3-st.full{position:fixed;inset:0;z-index:10040;height:auto;border:0}.m3-hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;font:500 11px 'Space Grotesk','Vazirmatn',sans-serif;color:rgba(255,255,255,.45);pointer-events:none}.m3-info{position:absolute;left:12px;top:10px;font:600 10.5px 'Space Mono',monospace;color:rgba(255,255,255,.5);letter-spacing:.06em;pointer-events:none}" +
     ".m3-info.bld{color:#F4D98B}.m3-bar{display:flex;gap:6px;padding:10px 12px 4px;overflow-x:auto;scrollbar-width:none;align-items:center}.m3-bar::-webkit-scrollbar{display:none}.m3-b{flex:none;height:34px;padding:0 12px;border-radius:11px;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.06);color:#F4EBDD;font:600 12.5px 'Space Grotesk','Vazirmatn',sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}.m3-b.on{background:#F4D98B;color:#1a1206;border-color:transparent}.m3-bar label{flex:none;display:flex;align-items:center;gap:8px;font:600 12px 'Space Grotesk','Vazirmatn',sans-serif;opacity:.85}.m3-bar input[type=range]{width:96px;accent-color:#F4D98B}" +
     ".m3-in{display:flex;gap:8px;padding:6px 12px 12px}.m3-in input{flex:1;min-width:0;height:42px;border-radius:13px;border:1px solid rgba(244,217,139,.3);background:rgba(255,255,255,.06);color:#fff;padding:0 13px;font:14px 'Space Grotesk','Vazirmatn',sans-serif;outline:0;-webkit-user-select:text;user-select:text}.m3-in .m3-b{height:42px}.m3-err{padding:14px;font-size:13.5px;line-height:1.6;color:#ff8d7f}.m3-st .m3-x{position:absolute;right:10px;top:10px;z-index:3;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:15px;cursor:pointer;display:none}.m3-st.full .m3-x{display:block}";
   var st = D.createElement("style"); st.id = "m3-css"; st.textContent = CSS; D.head.appendChild(st);
 
-  function widget(root, raw) {
+  var LIVE = { holder: null, sp: null, t: 0, applied: 0 };
+  function widget(root, raw, liveMode) {
     var spec, hist = [], api = null, cfgRaw = raw;
     root.classList.add("m3");
     root.innerHTML = '<div class="phr-w-head"><span class="phr-w-badge">' + esc(T("b")) + '</span><span class="phr-w-title"></span></div><div class="m3-st"><div class="m3-info"></div><button class="m3-x" data-a="full">✕</button><div class="m3-hint">' + esc(T("hint")) + '</div></div><div class="m3-bar"><button class="m3-b on" data-a="auto">' + esc(T("auto")) + '</button><button class="m3-b" data-a="wire">' + esc(T("wire")) + '</button><label>' + esc(T("explode")) + ' <input type="range" min="0" max="100" value="0" data-a="expl"></label><button class="m3-b" data-a="look">' + esc(T("look")) + ': studio</button><button class="m3-b" data-a="replay">' + esc(T("replay")) + '</button><button class="m3-b" data-a="png">' + esc(T("png")) + '</button><button class="m3-b" data-a="full">⤢</button><button class="m3-b" data-a="undo" hidden>' + esc(T("undo")) + '</button><button class="m3-b" data-a="copy">' + esc(T("copy")) + '</button></div><div class="m3-in"><input type="text" placeholder="' + esc(T("change")) + '"><button class="m3-b on" data-a="apply">' + esc(T("go")) + "</button></div>";
@@ -355,8 +409,8 @@
       try { api = mount(stage, sp, { look: sp.env }); if (anim !== false && fresh(sp)) play(); li = Math.max(0, looks.indexOf(api.state.look)); if (!info.classList.contains("bld")) stats(); root.querySelector(".phr-w-title").textContent = sp.title || ""; root.querySelector('[data-a="look"]').textContent = T("look") + ": " + api.state.look; spec = sp; return true; }
       catch (e) { console.warn("[model3d]", e); var d = D.createElement("div"); d.className = "m3-err"; d.innerHTML = esc(T("err")) + ": " + esc(e.message || e) + '<div style="margin-top:10px"><button class="m3-b on" data-a="fix">' + esc(T("fix")) + "</button></div>"; stage.appendChild(d); return false; }
     }
-    try { spec = parseSpec(raw); } catch (e) { spec = null; }
-    if (spec) show(spec); else { var d = D.createElement("div"); d.className = "m3-err"; d.innerHTML = esc(T("err")) + '<div style="margin-top:10px"><button class="m3-b on" data-a="fix">' + esc(T("fix")) + "</button></div>"; stage.appendChild(d); }
+    if (!liveMode) try { spec = parseSpec(raw); } catch (e) { spec = null; }
+    if (liveMode) { } else if (spec) show(spec); else { var d = D.createElement("div"); d.className = "m3-err"; d.innerHTML = esc(T("err")) + '<div style="margin-top:10px"><button class="m3-b on" data-a="fix">' + esc(T("fix")) + "</button></div>"; stage.appendChild(d); }
     async function change(instr, errMsg) {
       var btn = root.querySelector('[data-a="apply"]'), old = btn.textContent; btn.textContent = "…"; btn.disabled = true; info.textContent = T("working");
       try {
@@ -379,11 +433,33 @@
     });
     root.addEventListener("input", function (e) { if (e.target.getAttribute("data-a") === "expl" && api) api.explode(e.target.value / 100); });
     root.querySelector(".m3-in input").addEventListener("keydown", function (e) { if (e.key === "Enter") root.querySelector('[data-a="apply"]').click(); });
-    root._m3 = { api: function () { return api; }, spec: function () { return spec; } };
+    var fin = 0;
+    function live(sp) { if (!api && !show(sp, false)) return; info.classList.add("bld"); var r = api.live(sp); spec = sp; root.querySelector(".phr-w-title").textContent = sp.title || ""; info.textContent = T("building") + " · " + r.name + "  " + r.n; try { window.PHR_CON && window.PHR_CON.m3 && window.PHR_CON.m3(sp, false); } catch (e) {} }
+    function finish(sp) { clearTimeout(fin); if (sp && api) { api.live(sp); spec = sp; fresh(sp); root.querySelector(".phr-w-title").textContent = sp.title || ""; try { window.PHR_CON && window.PHR_CON.m3 && window.PHR_CON.m3(sp, true); } catch (e) {} } fin = setTimeout(function () { info.classList.remove("bld"); if (api) stats(); }, 1900); }
+    root._m3 = { api: function () { return api; }, spec: function () { return spec; }, live: live, finish: finish };
   }
   if (W && W.builders) {
     var oldKind = W.kindOf; W.kindOf = function (l) { return /^(model3d|3d|model-3d)$/i.test(String(l || "")) ? "model3d" : oldKind(l); }; W.kinds.model3d = 1;
-    W.builders.model3d = function (root) { var raw = ""; try { raw = decodeURIComponent(root.getAttribute("data-cfg") || ""); } catch (e) {} widget(root, raw); };
+    W.builders.model3d = function (root) {
+      var raw = ""; try { raw = decodeURIComponent(root.getAttribute("data-cfg") || ""); } catch (e) {}
+      var h = LIVE.holder; if (h && Date.now() - LIVE.t < 90000 && root.parentNode) { LIVE.holder = null; var sp = null; try { sp = parseSpec(raw); } catch (e) {} root.replaceWith(h); h._m3.finish(sp); return; }
+      widget(root, raw);
+    };
+    /* live streaming: while the model is still writing the block, show a persistent widget and add each finished part as it arrives */
+    var oldHtml = W.html;
+    W.html = function (kind, body, streaming) {
+      if (streaming && W.kindOf(kind) === "model3d") {
+        try { var sp = repair(body); if (sp.parts && sp.parts.length) { LIVE.sp = sp; LIVE.t = Date.now(); return '<div class="phr-w m3-ph" data-n="' + sp.parts.length + '"></div>'; } } catch (e) {}
+      }
+      return oldHtml.apply(this, arguments);
+    };
+    function adopt(ph) {
+      if (!LIVE.sp || !ph.parentNode) return;
+      if (!LIVE.holder) { var h = D.createElement("div"); h.className = "phr-w"; h._m = true; h.setAttribute("data-mounted", "1"); widget(h, "", true); LIVE.holder = h; LIVE.applied = 0; }
+      ph.replaceWith(LIVE.holder);
+      if (LIVE.applied !== LIVE.sp) { LIVE.applied = LIVE.sp; try { LIVE.holder._m3.live(LIVE.sp); } catch (e) { console.warn("[model3d live]", e); } }
+    }
+    new MutationObserver(function (ms) { ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType !== 1) return; if (n.classList.contains("m3-ph")) adopt(n); else n.querySelectorAll && n.querySelectorAll(".m3-ph").forEach(adopt); }); }); }).observe(D.documentElement, { childList: true, subtree: true });
   }
   window.PHR_MODEL3D = { sniff: sniff, repair: repair, prompt: function () { return PROMPT; }, example: EXAMPLE, mount: mount, parse: parseSpec, build: build };
 })();

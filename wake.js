@@ -245,16 +245,19 @@
   function onHear(txt, fin) {
     if (st.mode === "wake") {
       var hd = D.getElementById("wake-heard"); if (hd) hd.textContent = txt;
-      var m = matchWake(txt);
+      var m = matchWake(txt), now = Date.now();
+      if (!m && st.prev && now - st.prev.t < 3200) m = matchWake(st.prev.x + " " + txt);
+      st.prev = { t: now, x: txt };
+      if (m && /^(is|tis|tees?|tease|ties|tea|toes|us|ortis|tus|tez|ز|س)$/i.test(m.rest)) m.rest = "";
       if (!m) { if (fin) say("“" + txt + "”", 1300); return }
       if (STOP.test(m.rest)) { setEnabled(false); return }
-      chime(true); mode("cmd"); st.cmdBuf = ""; if (LS("phr_con_auto") !== "0") con("wake");
-      say(fa() ? "بفرما…" : "Yes?", 0);
+      st.prev = null; if (LS("phr_con_auto") !== "0") con("wake");
+      chime(true); st.cmdBuf = "";
       /* restart recognition so the wake phrase isn't re-read in the command */
       stopRec(); st.gen++;
-      if (m.rest && m.rest.split(" ").length >= 2) { finishCmd(m.rest); return }
-      armCmdTimeout(7000);
-      setTimeout(startRec, 60);
+      if (m.rest && m.rest.split(" ").length >= 2) { mode("cmd"); finishCmd(m.rest); return }
+      mode("cmd"); say(fa() ? "بفرما…" : "Yes?", 0);
+      greet(function () { mode("cmd"); st.cmdBuf = ""; st.follow = false; armCmdTimeout(8000); st.gen++; setTimeout(startRec, 80) });
       return;
     }
     if (st.mode === "cmd") {
@@ -287,7 +290,7 @@
     if (st.follow && ENDF.test(cmd)) { st.follow = false; con("cmd", cmd); say(fa() ? "باشه." : "Okay.", 1200); return backToWake() }
     st.follow = false;
     if (STOP.test(cmd)) { con("cmd", cmd); con("done", "listening off"); setEnabled(false); return }
-    con("cmd", cmd);
+    con("cmd", cmd); try { var ul = langOf(cmd); if (ul) LS("phr_ulang", ul) } catch (e) {}
     if (/^(?:close|hide|dismiss)\s+(?:the\s+)?console|کنسول.*(?:ببند|بسته)/i.test(cmd)) { try { W.PHR_CON && W.PHR_CON.close() } catch (e) {} return backToWake() }
     mode("think"); say(cmd, 0); stopRec(); st.gen++;
     /* the chat sits behind the Account page / sheets: bring it forward so the work is visible */
@@ -337,7 +340,29 @@
     var b = lang.split("-")[0];
     return vs.find(function (v) { return v.lang === lang }) || vs.find(function (v) { return v.lang && v.lang.indexOf(b) === 0 }) || null;
   }
-  function speak(text, done) {
+
+  /* ───── language of the user + spoken greeting ───── */
+  var GREETS = { en: ["Hi, how can I help?", "en-US"], fa: ["سلام، چه کمکی از دستم برمیاد؟", "fa-IR"], de: ["Hallo, wie kann ich helfen?", "de-DE"], fr: ["Salut, comment puis-je aider ?", "fr-FR"], es: ["Hola, ¿en qué puedo ayudarte?", "es-ES"], tr: ["Merhaba, nasıl yardımcı olabilirim?", "tr-TR"], ru: ["Привет, чем могу помочь?", "ru-RU"], zh: ["你好，有什么可以帮你？", "zh-CN"], ja: ["こんにちは、何をお手伝いしましょうか？", "ja-JP"], ko: ["안녕하세요, 무엇을 도와드릴까요?", "ko-KR"], ar: ["مرحبًا، كيف يمكنني مساعدتك؟", "ar-SA"], sv: ["Hej, hur kan jag hjälpa dig?", "sv-SE"] };
+  function langOf(t) {
+    t = String(t || ""); if (!t.trim()) return "";
+    if (/[؀-ۿ]/.test(t)) return /[پچژگکی]/.test(t) || !/[يك]/.test(t) ? "fa" : "ar";
+    if (/[぀-ヿ]/.test(t)) return "ja"; if (/[가-힣]/.test(t)) return "ko"; if (/[一-鿿]/.test(t)) return "zh"; if (/[Ѐ-ӿ]/.test(t)) return "ru";
+    var s = " " + t.toLowerCase().replace(/[^\p{L}\s']/gu, " ") + " ", R = { de: / (ich|und|nicht|ist|das|der|die|bitte|mach|zeig|wie|kannst|mir) /g, fr: / (je|est|pas|les|une|peux|fais|montre|bonjour|merci|moi|avec) /g, es: / (el|los|que|una|por|para|puedes|haz|muestra|hola|gracias|con) /g, tr: / (bir|ve|bu|için|nasıl|yap|göster|merhaba|lütfen|bana) /g, sv: / (och|att|det|inte|jag|är|hur|kan|visa|snälla|mig) /g }, best = "", bn = 1;
+    for (var k in R) { var n = (s.match(R[k]) || []).length; if (n > bn) { bn = n; best = k } }
+    return best || (/[a-z]/i.test(t) ? "en" : "");
+  }
+  function userLang() {
+    var l = ""; try { var us = D.querySelectorAll("#chat-box .msg.user"); if (us.length) l = langOf(us[us.length - 1].textContent) } catch (e) {}
+    return l || LS("phr_ulang") || (fa() ? "fa" : "") || ((navigator.language || "en").slice(0, 2).toLowerCase());
+  }
+  function langCode(t) { var l = langOf(t); return (GREETS[l] || GREETS.en)[1] }
+  function greet(after) {
+    var l = userLang(); if (!GREETS[l]) l = "en"; var g = GREETS[l];
+    if (LS("phr_greet") === "0") return after();
+    speak(g[0], after, g[1]);
+  }
+
+  function speak(text, done, lang) {
     var raw = clean(text).slice(0, 700), fin = false;
     con("say", raw);
     if (st.manual && !st.on) { return done && done() }
@@ -345,7 +370,7 @@
     if (!raw || !W.speechSynthesis) { return end() }
     st.speaking = true; mode("say"); say(raw.length > 140 ? raw.slice(0, 137) + "…" : raw, 0);
     stopRec(); st.gen++;
-    var keep = 0, L = /[؀-ۿ]/.test(raw) ? "fa-IR" : "en-US";
+    var keep = 0, L = lang || langCode(raw);
     function sys() {
       try {
         speechSynthesis.cancel();
