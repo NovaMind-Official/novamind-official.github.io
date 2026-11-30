@@ -70,6 +70,7 @@
 <script src="imagine.js" defer></script>
 <script src="capture.js" defer></script>
 <script src="agentpanel.js" defer></script>
+<script src="autopilot.js" defer></script>
 <script src="look.js" defer></script>
 <script src="keys.js" defer></script>
 <script src="premortem.js" defer></script>
@@ -92,6 +93,7 @@
 <script src="docstudio.js" defer></script>
 <script src="stepsui.js" defer></script>
 <script src="model3d.js" defer></script>
+<script src="studio2.js" defer></script>
 <script src="agent2.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
@@ -5111,7 +5113,7 @@ function finishTurn(aiId,htmlContent,rawContent,chat,userHtml,userTxt,msgIndex,e
   const srcs=turnRealSources.slice(),encSrc=safeEnc(JSON.stringify(srcs)),qc=(userTxt||"").substring(0,14).replace(/['"\\`]/g,"");
   turnRealSources=[];
   const cardsData=turnCards.slice();turnCards=[];
-  const _studyFence=/```(?:chart|charts|chartboard|dashboard|pie|donut|doughnut|budget|percent|graph|plot|function-plot|sim|simulation|physics|solution|steps|worked|quiz|practice|flashcards?|cards|periodic|periodictable|ptable|molecule|molecules|mol|balance|equation|reaction|circuit|schematic|playground|codeplayground|livecode|webdemo|databoard|studio|webapp|codestudio|stats|statistics|statslab|histogram|regression|probability|optics|logic|gates|cpu|assembly|breadboard|geometry|geom|chemlab|titration|ask|diagnostic|checkpoint|predict|exam|mockexam|sketch|drawboard|pyrun|pylab|pyexec|pycomputer|plan|agent|mission|act|action|shortcut|remind|calendar|lab|experiment|vlab|virtuallab|board|sources|evidence|researchboard|deck|srs|spaced|reviewdeck|map|knowledgemap|mindmap|conceptmap)\b[\s\S]*?```/gi;
+  const _studyFence=/```(?:chart|charts|chartboard|dashboard|pie|donut|doughnut|budget|percent|graph|plot|function-plot|sim|simulation|physics|solution|steps|worked|quiz|practice|flashcards?|cards|periodic|periodictable|ptable|molecule|molecules|mol|balance|equation|reaction|circuit|schematic|playground|codeplayground|livecode|webdemo|databoard|studio|webapp|codestudio|stats|statistics|statslab|histogram|regression|probability|optics|logic|gates|cpu|assembly|breadboard|geometry|geom|chemlab|titration|ask|diagnostic|checkpoint|predict|exam|mockexam|sketch|drawboard|pyrun|pylab|pyexec|pycomputer|plan|agent|mission|act|action|shortcut|remind|calendar|lab|experiment|vlab|virtuallab|board|sources|evidence|researchboard|deck|srs|spaced|reviewdeck|map|knowledgemap|mindmap|conceptmap|gantt|timeline|roadmap|projectplan|kanban|taskboard|flowchart|flow-chart|workflow|anim|animation|motion|clip)\b[\s\S]*?```/gi;
   const _hasStudy=_studyFence.test(rawContent);
   const _codeOnly=rawContent.replace(_studyFence,"");
   const fuType=/^\[Image rendered/.test(rawContent)?"image":_hasStudy?(/[\u0600-\u06FF]/.test(rawContent)?"studyfa":"study"):/```/.test(_codeOnly)?"code":activeModel==="2.5"?"think":"chat";

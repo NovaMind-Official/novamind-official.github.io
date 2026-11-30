@@ -93,6 +93,8 @@
       var before = routines(), keep = before.filter(function (r) { return norm(r.name) !== norm(m[1]) }); saveR(keep);
       return keep.length < before.length ? L(t, "Routine deleted.", "روتین حذف شد.") : false;
     }
+    /* autopilot schedule */
+    if (W.PHR_AUTO) { var au = null; try { au = W.PHR_AUTO.cmd(t, raw, findR) } catch (e) { } if (au) return au }
     /* daily schedule */
     if (/(?:every ?day|daily|each morning|every morning|هر روز|هر صبح|هر شب|روزانه)/.test(t)) {
       var rr = findR(t); if (rr && W.PHR_HANDS) {

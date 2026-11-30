@@ -2,7 +2,7 @@
    Public: window.AURA_STAGE = { command(text), show(node), hide(), active() } */
 (function(){
 "use strict";
-var FENCES="chart|charts|chartboard|dashboard|pie|donut|doughnut|budget|percent|graph|plot|function-plot|sim|simulation|physics|solution|steps|worked|quiz|practice|flashcards|flashcard|cards|periodic|periodictable|ptable|molecule|molecules|mol|balance|equation|reaction|circuit|schematic|playground|databoard|studio|webapp|codestudio|project|app|codeplayground|livecode|webdemo|stats|statistics|statslab|histogram|regression";
+var FENCES="chart|charts|chartboard|dashboard|pie|donut|doughnut|budget|percent|graph|plot|function-plot|sim|simulation|physics|solution|steps|worked|quiz|practice|flashcards|flashcard|cards|periodic|periodictable|ptable|molecule|molecules|mol|balance|equation|reaction|circuit|schematic|playground|databoard|studio|webapp|codestudio|project|app|codeplayground|livecode|webdemo|stats|statistics|statslab|histogram|regression|model3d|3d|model-3d|gantt|timeline|roadmap|kanban|taskboard|flowchart|flow-chart|workflow|anim|animation|motion";
 var FENCE_RE=new RegExp("```(?:"+FENCES+")\\b[\\s\\S]*?```","gi");
 var S={card:null,node:null,ph:null,seen:new Set(),timer:0,hist:[]};
 function fa(){try{return !!auraFa()}catch(e){return false}}
@@ -69,7 +69,7 @@ function command(raw){
  var md=null;
  if(/quiz me|از من (بپرس|امتحان)|امتحانم کن/.test(t))md="quiz";else if(/(quick|short) (mode|answers)|کوتاه جواب بده|پاسخ سریع/.test(t))md="quick";else if(/(tutor|teach) mode|حالت (آموزگار|تدریس)|آموزگار/.test(t))md="tutor";else if(/interview( me)?|مصاحبه/.test(t)&&t.split(" ").length<=5)md="interview";else if(/free (talk|chat)|گفتگوی آزاد/.test(t))md="free";
  if(md){try{auraMode=md;localStorage.setItem("phraortes_aura_mode",md);auraBuildChips();var M=AURA_MODES.find(function(x){return x.id===md});say((M?M.en:md)+" mode.","حالت "+(M?M.fa:md)+".");return true}catch(e){}}
- try{return window.PHR_AGENT?!!PHR_AGENT.voice(raw):false}catch(e){return false}}
+ return false}
 function install(){
  if(typeof window.callAura!=="function"||typeof window.auraSpeak!=="function"||typeof window.auraStripForSpeech!=="function"||typeof window.closeAura!=="function"||typeof window.auraStyleHint!=="function"){return false}
  if(window.__asInstalled)return true;window.__asInstalled=true;

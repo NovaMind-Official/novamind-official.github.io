@@ -34,7 +34,7 @@
   };
   var LIBALIAS = { chartjs: "chart", "chart.js": "chart", threejs: "three", "three.js": "three", mathjs: "math", tw: "tailwind", tailwindcss: "tailwind", reactjs: "react", jsx: "react" };
   var L = {
-    en: { badge: "Studio", preview: "Preview", console: "Console", html: "HTML", css: "CSS", js: "JS", py: "Python", data: "Data", run: "▶ Run", stop: "■ Stop", live: "Live", undo: "↶", redo: "↷", dl: "Download", copy: "Copy", ws: "Workspace", done: "Done", fix: "✦ Fix with AI", clear: "Clear", empty: "Nothing logged yet.", sandbox: "Sandboxed: no cookies, no access to your chats. Network only for the listed libraries.", repl: "Run JavaScript in the preview…", loadpy: "Loading Python…", saved: "Saved to Workspace", nocode: "studio: add code after  --- html / --- js / --- py", phone: "Phone", tablet: "Tablet", desktop: "Desktop", libs: "Libraries", v: "Version" },
+    en: { badge: "Studio", preview: "Preview", console: "Console", html: "HTML", css: "CSS", js: "JS", py: "Python", data: "Data", run: "▶ Run", stop: "■ Stop", live: "Live", undo: "↶", redo: "↷", dl: "Download", copy: "Copy", pub: "انتشار", pubd: "لینک کپی شد", pubbig: "برای لینک بزرگه — دانلود بزن", ws: "Workspace", pub: "Publish", pubd: "Link copied", pubbig: "Too big for a link — use Download", done: "Done", fix: "✦ Fix with AI", clear: "Clear", empty: "Nothing logged yet.", sandbox: "Sandboxed: no cookies, no access to your chats. Network only for the listed libraries.", repl: "Run JavaScript in the preview…", loadpy: "Loading Python…", saved: "Saved to Workspace", nocode: "studio: add code after  --- html / --- js / --- py", phone: "Phone", tablet: "Tablet", desktop: "Desktop", libs: "Libraries", v: "Version" },
     fa: { badge: "استودیو", preview: "پیش‌نمایش", console: "کنسول", html: "HTML", css: "CSS", js: "JS", py: "پایتون", data: "داده", run: "▶ اجرا", stop: "■ توقف", live: "زنده", undo: "↶", redo: "↷", dl: "دانلود", copy: "کپی", ws: "Workspace", done: "انجام شد", fix: "✦ رفع با هوش مصنوعی", clear: "پاک‌کردن", empty: "هنوز چیزی ثبت نشده.", sandbox: "ایزوله: بدون کوکی و بدون دسترسی به چت‌ها. اینترنت فقط برای کتابخانه‌های فهرست‌شده.", repl: "اجرای جاوااسکریپت در پیش‌نمایش…", loadpy: "در حال بارگذاری پایتون…", saved: "در Workspace ذخیره شد", nocode: "studio: بعد از  --- html / --- js / --- py  کد بنویس", phone: "موبایل", tablet: "تبلت", desktop: "دسکتاپ", libs: "کتابخانه‌ها", v: "نسخه" }
   };
   function tt(lg, k) { return (L[lg] && L[lg][k]) || L.en[k] || k; }
@@ -43,7 +43,7 @@
     ".st{color:#F4EBDD}.st-bar{display:flex;gap:6px;padding:2px 14px 8px;overflow-x:auto;scrollbar-width:none;align-items:center}.st-bar::-webkit-scrollbar{display:none}",
     ".st-tab{flex:0 0 auto;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:rgba(255,255,255,.7);border-radius:20px;padding:6px 13px;font:600 11.5px 'Space Mono',monospace;position:relative;cursor:pointer;transition:all .25s}",
     ".st-tab.on{background:rgba(232,196,104,.15);border-color:rgba(232,196,104,.45);color:#E8C468}.st-tab i{position:absolute;top:-2px;right:-1px;width:8px;height:8px;border-radius:50%;background:#ff6b6b;display:none}.st-tab.err i{display:block}",
-    ".st-dvr{display:flex;justify-content:flex-end;margin-bottom:8px}.st-dev{display:flex;gap:2px;padding:2px;border-radius:12px;background:rgba(255,255,255,.06);flex:none}.st-dev button{border:0;background:none;color:rgba(255,255,255,.55);border-radius:10px;width:32px;height:28px;display:grid;place-items:center;cursor:pointer}.st-dev button.on{background:rgba(232,196,104,.2);color:#E8C468}.st-dev svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}",
+    ".st-dev{margin-left:auto;display:flex;gap:2px;padding:2px;border-radius:12px;background:rgba(255,255,255,.06);flex:none}.st-dev button{border:0;background:none;color:rgba(255,255,255,.55);border-radius:10px;width:32px;height:28px;display:grid;place-items:center;cursor:pointer}.st-dev button.on{background:rgba(232,196,104,.2);color:#E8C468}.st-dev svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}",
     ".st-pane{display:none;margin:0 14px}.st-pane.on{display:block}",
     ".st-stage{position:relative;border-radius:14px;overflow:hidden;background:#fff;border:1px solid rgba(255,255,255,.1)}.st-stage.dev{background:repeating-conic-gradient(#1a1510 0 25%,#14100b 0 50%) 0 0/16px 16px}",
     ".st-fr{border:0;background:#fff;display:block;transform-origin:0 0}.st-stage.dev .st-fr{border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.5)}",
@@ -105,7 +105,7 @@
       "window.addEventListener('message',function(e){var d=e.data;if(!d||d.phrst_eval==null)return;try{var r=(0,eval)(String(d.phrst_eval));if(r&&typeof r.then==='function'){r.then(function(v){send('res',[v])},function(x){send('error',[x])})}else if(r!==undefined)send('res',[r])}catch(x){send('error',[x])}});" +
       "window.__phrImg=function(b){var d=document.getElementById('__py')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'__py'}));var i=new Image();i.src='data:image/png;base64,'+b;i.style.cssText='max-width:100%;display:block;margin:10px auto;border-radius:8px';d.appendChild(i)};" +
       "send('sys',['ready']);})();";
-    var baseCss = "html{color:#111;font-family:system-ui,-apple-system,'Segoe UI',sans-serif}body{margin:0;padding:" + (P.html || react ? "0" : "14px") + "}";
+    var baseCss = "html{background:#fff;color:#111;font-family:system-ui,-apple-system,'Segoe UI',sans-serif}body{margin:0;padding:" + (P.html || react ? "0" : "14px") + "}";
     var meta = (forExport ? "" : '<meta http-equiv="Content-Security-Policy" content="' + csp + '">') + '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">';
     var js = P.js.trim() ? (react ? '<script type="text/babel" data-presets="react">' + P.js.replace(/<\/script/gi, "<\\/script") + "<\/script>" : "<script>" + guard(P.js).replace(/<\/script/gi, "<\\/script") + "<\/script>") : "";
     var dataS = P.data ? "<script>window.DATA=" + JSON.stringify(P.data).replace(/</g, "\\u003c") + ";try{window.DATA_JSON=JSON.parse(window.DATA)}catch(e){}<\/script>" : "";
@@ -177,11 +177,11 @@
     var devBtns = ["phone", "tablet", "desktop"].map(function (k) { return '<button data-d="' + k + '" title="' + esc(T(k)) + '"><svg viewBox="0 0 24 24">' + IC[k] + "</svg></button>"; }).join("");
     root.innerHTML = '<div class="phr-w-head"><span class="phr-w-badge">' + esc(T("badge")) + '</span><span class="phr-w-title">' + esc(title) + '</span><button class="phr-w-btn" data-a="full">⤢</button></div>' +
       (P.libs.length || P.py ? '<div class="st-lib">' + P.libs.map(function (k) { return "<span>" + esc(LIBS[k].n) + "</span>"; }).join("") + (P.py ? "<span>Python</span>" : "") + "</div>" : "") +
-      '<div class="st-bar" style="padding-top:10px">' + tabs.map(function (k) { return '<button class="st-tab' + (k === cur ? " on" : "") + '" data-t="' + k + '">' + esc(T(k)) + (k === "console" ? "<i></i>" : "") + "</button>"; }).join("") + "</div>" +
-      '<div class="st-pane on" data-p="preview"><div class="st-dvr"><div class="st-dev">' + devBtns + '</div></div><div class="st-stage"><iframe class="st-fr" sandbox="allow-scripts" title="preview"></iframe><div class="st-ov"></div></div></div>' +
+      '<div class="st-bar" style="padding-top:10px">' + tabs.map(function (k) { return '<button class="st-tab' + (k === cur ? " on" : "") + '" data-t="' + k + '">' + esc(T(k)) + (k === "console" ? "<i></i>" : "") + "</button>"; }).join("") + '<div class="st-dev">' + devBtns + "</div></div>" +
+      '<div class="st-pane on" data-p="preview"><div class="st-stage"><iframe class="st-fr" sandbox="allow-scripts" title="preview"></iframe><div class="st-ov"></div></div></div>' +
       '<div class="st-pane" data-p="console"><div class="st-con"></div><div class="st-rp"><span>›</span><input type="text" placeholder="' + esc(T("repl")) + '" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>' +
       secs.map(function (k) { return '<div class="st-pane" data-p="' + k + '"><div class="st-ed"><pre aria-hidden="true"></pre><textarea spellcheck="false" autocapitalize="off" autocomplete="off" data-k="' + k + '"></textarea></div></div>'; }).join("") +
-      '<div class="st-act"><button class="st-b gold" data-a="run">' + esc(T("run")) + '</button><button class="st-b on" data-a="live">' + esc(T("live")) + '</button><button class="st-b" data-a="undo" disabled>' + T("undo") + '</button><button class="st-b" data-a="redo" disabled>' + T("redo") + '</button><button class="st-b fx" data-a="fix" style="display:none">' + esc(T("fix")) + '</button><button class="st-b" data-a="dl">' + esc(T("dl")) + '</button><button class="st-b" data-a="copy">' + esc(T("copy")) + '</button><button class="st-b" data-a="ws">' + esc(T("ws")) + "</button></div>" +
+      '<div class="st-act"><button class="st-b gold" data-a="run">' + esc(T("run")) + '</button><button class="st-b on" data-a="live">' + esc(T("live")) + '</button><button class="st-b" data-a="undo" disabled>' + T("undo") + '</button><button class="st-b" data-a="redo" disabled>' + T("redo") + '</button><button class="st-b fx" data-a="fix" style="display:none">' + esc(T("fix")) + '</button><button class="st-b" data-a="dl">' + esc(T("dl")) + '</button><button class="st-b" data-a="copy">' + esc(T("copy")) + '</button><button class="st-b" data-a="ws">' + esc(T("ws")) + '</button><button class="st-b gold" data-a="pub">' + esc(T("pub")) + "</button></div>" +
       '<div class="st-note">' + esc(T("sandbox")) + "</div>";
     var q = function (s) { return root.querySelector(s); }, qa = function (s) { return [].slice.call(root.querySelectorAll(s)); };
     var frame = q(".st-fr"), stage = q(".st-stage"), ov = q(".st-ov"), con = q(".st-con"), fixBtn = q('[data-a="fix"]'), undoB = q('[data-a="undo"]'), redoB = q('[data-a="redo"]');
@@ -219,18 +219,12 @@
     function run(nosnap) {
       if (!nosnap) snap(); logs = []; errs = 0; q('[data-t="console"]').classList.remove("err"); fixBtn.style.display = "none"; paintCon();
       ov.classList.remove("on"); if (P.py) { ov.textContent = T("loadpy"); ov.classList.add("on"); }
-      running = true; fit(); load(buildDoc(id, P, false));
-    }
-    var fb = 0, pend = "", nrun = 0, got = false;
-    function load(html) {
-      pend = html; got = false; clearTimeout(fb); frame.removeAttribute("srcdoc"); frame.src = "studio-frame.html?" + id + "_" + (++nrun);
-      fb = setTimeout(function () { if (!got) { frame.removeAttribute("src"); frame.srcdoc = html; } }, 2200);
+      running = true; fit(); frame.srcdoc = buildDoc(id, P, false);
     }
     var tmr = 0; function schedule() { if (!live) return; clearTimeout(tmr); tmr = setTimeout(function () { run(false); }, P.py ? 1800 : 700); }
     function onMsg(e) {
       if (!root.isConnected) { window.removeEventListener("message", onMsg); return; }
-      var d = e.data; if (d && d.phrst_frame === true && e.source === frame.contentWindow) { got = true; clearTimeout(fb); try { frame.contentWindow.postMessage({ phrst_doc: pend }, "*"); } catch (x) {} return; }
-      if (!d || d.phrst !== id || e.source !== frame.contentWindow) return;
+      var d = e.data; if (!d || d.phrst !== id || e.source !== frame.contentWindow) return;
       if (d.t === "sys") { if (!P.py) ov.classList.remove("on"); return; }
       if (/^✓ Python/.test(d.m)) ov.classList.remove("on");
       if (/^Loading Python/.test(d.m)) { return; }
@@ -254,6 +248,7 @@
       else if (a === "redo" && hi < hist.length - 1) restore(hi + 1);
       else if (a === "fix") { var last = logs.filter(function (l) { return l.t === "error"; }).slice(-1)[0]; var ok = ask("My code in the Studio throws this error:\n\n" + (last ? last.m : "(see console)") + "\n\nHere is the code:\n\n" + code() + "\nFix it and reply with the full corrected ```studio block."); if (!ok) { try { navigator.clipboard.writeText(code()); } catch (x) {} } }
       else if (a === "dl") download();
+      else if (a === "pub") { var o0 = b.textContent; pubLink(buildDoc("x", P, true), title).then(function (u) { if (!u) { b.textContent = T("pubbig"); setTimeout(function () { b.textContent = o0; }, 2200); return; } if (navigator.share) { navigator.share({ title: title || "App", url: u }).catch(function () { try { navigator.clipboard.writeText(u); } catch (x) {} }); } else { try { navigator.clipboard.writeText(u); } catch (x) {} } b.textContent = T("pubd"); setTimeout(function () { b.textContent = o0; }, 1600); }); }
       else if (a === "copy") { var o = b.textContent; try { navigator.clipboard.writeText(code()); } catch (x) {} b.textContent = T("done"); setTimeout(function () { b.textContent = o; }, 1100); }
       else if (a === "ws") {
         try { var chat = window.chats && chats.find(function (c) { return c.id == window.curId; }); if (chat) { chat.files = chat.files || []; var nm = ((title || "project").replace(/[^\w\u0600-\u06FF-]+/g, "-").slice(0, 40) || "project") + ".html", body = buildDoc("x", P, true), ex = chat.files.filter(function (f) { return f.name === nm; })[0]; if (ex) { ex.content = body; ex.ts = Date.now(); } else chat.files.push({ id: Date.now() + "-s", type: "code", name: nm, content: body, extra: "", ts: Date.now() }); window.save && save(); window.updateFilesBadge && updateFilesBadge(); window.showToast && showToast(T("saved"), "success"); } } catch (x) {}
@@ -265,5 +260,28 @@
     if (dev) qa(".st-dev button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-d") === dev); });
     snap(); run(true);
   };
+    /* ------------------------------------------------ publish link + viewer */
+  function b64u(buf) { var s = "", u = new Uint8Array(buf), i; for (i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+  function unb64u(t) { t = t.replace(/-/g, "+").replace(/_/g, "/"); while (t.length % 4) t += "="; var s = atob(t), u = new Uint8Array(s.length), i; for (i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+  async function pipe(data, Ctor) { var cs = new Ctor("deflate-raw"), w = cs.writable.getWriter(); w.write(data); w.close(); return new Uint8Array(await new Response(cs.readable).arrayBuffer()); }
+  async function pubLink(doc, title) {
+    try {
+      var j = JSON.stringify({ t: title || "", h: doc }), z = await pipe(new TextEncoder().encode(j), CompressionStream), t = b64u(z);
+      if (t.length > 120000) return "";
+      return location.origin + location.pathname + "#app=" + t;
+    } catch (e) { return ""; }
+  }
+  async function openViewer(t) {
+    var o; try { o = JSON.parse(new TextDecoder().decode(await pipe(unb64u(t), DecompressionStream))); } catch (e) { return; }
+    if (!o || typeof o.h !== "string") return;
+    var fa = /[\u0600-\u06FF]/.test(o.t || ""), v = document.createElement("div");
+    v.id = "st-viewer"; v.style.cssText = "position:fixed;inset:0;z-index:9700;background:#0b0a08;display:flex;flex-direction:column;font-family:-apple-system,system-ui,sans-serif;color:#f3ede0";
+    v.innerHTML = '<div style="display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;border-bottom:1px solid rgba(255,255,255,.1)"><b style="flex:1;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(o.t || "App") + '</b><span style="font-size:11px;opacity:.5">Phraortes</span><button data-x style="border:1px solid rgba(232,196,104,.5);background:rgba(232,196,104,.12);color:#E8C468;border-radius:999px;padding:7px 14px;font:600 12.5px -apple-system,system-ui,sans-serif">' + (fa ? "ساخت اپ خودت" : "Build your own") + '</button></div><iframe sandbox="allow-scripts allow-forms allow-modals" style="flex:1;border:0;background:#fff;width:100%"></iframe>';
+    document.body.appendChild(v); v.querySelector("iframe").srcdoc = o.h;
+    v.querySelector("[data-x]").onclick = function () { v.remove(); try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} };
+  }
+  function checkHash() { var m = /^#app=([\w-]+)$/.exec(location.hash || ""); if (m) openViewer(m[1]); }
+  window.addEventListener("hashchange", checkHash);
+  setTimeout(checkHash, 300);
   W.studio = { parse: parse, buildDoc: buildDoc, LIBS: LIBS };
 })();

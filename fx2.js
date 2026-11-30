@@ -7,7 +7,7 @@
     "html body.phr-recede main{transform:scale(.965) translateY(6px);filter:none;border-radius:0;opacity:.45;pointer-events:none}",
     "html body.light-theme.phr-recede main{filter:none;opacity:.55}",
     /* soft scrim behind sheets */
-    "body::after{content:'';position:fixed;inset:0;z-index:9990;background:rgba(0,0,0,.42);opacity:0;pointer-events:none;transition:opacity .34s ease}",
+    "body::after{content:'';position:fixed;inset:0;z-index:7000;background:rgba(0,0,0,.42);opacity:0;pointer-events:none;transition:opacity .34s ease}",
     "body.phr-recede::after{opacity:1}",
     "body.light-theme::after{background:rgba(40,30,10,.22)}",
     /* sheets slide with the same iOS curve */

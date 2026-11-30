@@ -205,9 +205,9 @@
   function viewRoutines() {
     var rs = routines();
     var list = rs.length ? rs.map(function (r, i) {
-      return '<div class="ax-row"><div class="tx">' + esc(r.name) + "<small>" + esc((r.steps || []).join("  →  ")) + '</small></div><div style="display:flex;flex-direction:column;gap:6px"><button class="ax-b g" onclick="PHR_AX.runR(' + i + ')">Run</button><button class="ax-b r" onclick="PHR_AX.delR(' + i + ')">Delete</button></div></div>';
+      return '<div class="ax-row"><div class="tx">' + esc(r.name) + "<small>" + esc((r.steps || []).join("  →  ")) + '</small></div><div style="display:flex;flex-direction:column;gap:6px"><button class="ax-b g" onclick="PHR_AX.runR(' + i + ')">Run</button><button class="ax-b r" onclick="PHR_AX.delR(' + i + ')">Delete</button></div></div>' + (W.PHR_AUTO ? W.PHR_AUTO.html(i) : "");
     }).join("") : '<div class="ax-em">No routines yet.<br>Create one below, or say <b>“create routine study mode: timer 25 minutes, dark mode”</b>.</div>';
-    return '<div class="ax-c" style="margin-top:6px">' + list + '</div><div class="ax-c"><h4>New routine</h4><div class="ax-f"><input id="ax-rn" placeholder="Name, e.g. morning" autocapitalize="off"><input id="ax-rs" placeholder="Steps separated by commas, e.g. weather, my tasks, timer 25 minutes" autocapitalize="off"><button class="ax-b g" style="padding:13px" onclick="PHR_AX.addR()">Save routine</button></div></div>';
+    return (W.PHR_AUTO ? W.PHR_AUTO.banner() : "") + '<div class="ax-c" style="margin-top:6px">' + list + '</div><div class="ax-c"><h4>New routine</h4><div class="ax-f"><input id="ax-rn" placeholder="Name, e.g. morning" autocapitalize="off"><input id="ax-rs" placeholder="Steps separated by commas, e.g. weather, my tasks, timer 25 minutes" autocapitalize="off"><button class="ax-b g" style="padding:13px" onclick="PHR_AX.addR()">Save routine</button></div></div>';
   }
   function viewActivity() {
     var a = log().slice().reverse();

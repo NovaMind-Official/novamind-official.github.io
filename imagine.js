@@ -14,9 +14,17 @@
     watercolor: ["Watercolor", ", watercolor painting, soft washes, textured paper, delicate details"],
     logo: ["Logo", ", minimal vector logo, flat design, clean geometric shapes, white background"],
     pixel: ["Pixel", ", pixel art, 16-bit, crisp pixels, limited palette"],
-    sketch: ["Sketch", ", pencil sketch, hand drawn, cross hatching, paper texture"]
+    sketch: ["Sketch", ", pencil sketch, hand drawn, cross hatching, paper texture"],
+    neon: ["Neon", ", cyberpunk neon, glowing lights, wet reflective streets, volumetric haze, high contrast, cinematic"],
+    oil: ["Oil", ", oil painting, visible brush strokes, rich impasto texture, museum quality, dramatic chiaroscuro"],
+    iso: ["Isometric", ", isometric 3D illustration, tiny detailed world, soft shadows, clean pastel palette, diorama"],
+    product: ["Product", ", premium product photography, seamless studio backdrop, softbox lighting, crisp reflections, commercial advertising quality"],
+    fantasy: ["Fantasy", ", epic fantasy concept art, magical atmosphere, intricate detail, painterly, god rays, masterpiece"],
+    clay: ["Clay", ", claymation style, handmade plasticine texture, soft studio light, playful, macro photography"],
+    minimal: ["Minimal", ", minimalist composition, lots of negative space, subtle gradient, elegant, modern design"]
   };
-  var RATIOS = { "1:1": [1152, 1152], "4:5": [1024, 1280], "3:2": [1344, 896], "16:9": [1536, 864], "9:16": [864, 1536] };
+  var MOODS = { none: ["Mood", ""], golden: ["Golden hour", ", warm golden hour light, long soft shadows"], moody: ["Moody", ", moody low-key lighting, deep shadows, atmospheric"], soft: ["Soft", ", soft diffused light, pastel tones, gentle and calm"], night: ["Night", ", night scene, glowing lights, deep blue tones"], dream: ["Dreamy", ", dreamy ethereal haze, bokeh, glowing highlights"], bold: ["Bold", ", bold saturated colors, strong contrast, dynamic composition"] };
+  var RATIOS = { "1:1": [1152, 1152], "4:5": [1024, 1280], "3:2": [1344, 896], "16:9": [1536, 864], "9:16": [864, 1536], "2:3": [960, 1440], "21:9": [1680, 720] };
   var ST = {}, uid = 0;
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] }) }
@@ -72,10 +80,13 @@
     var ar = String(j.aspect || j.ratio || "1:1").replace(/\s/g, ""); if (!RATIOS[ar]) ar = /^(wide|landscape|16x9)$/i.test(ar) ? "16:9" : /^(tall|portrait|story|9x16)$/i.test(ar) ? "9:16" : "1:1";
     var p = String(j.prompt).trim().slice(0, 900);
     var seed = isFinite(+j.seed) && +j.seed > 0 ? +j.seed : hash(p);
-    return { prompt: p, style: st, aspect: ar, seed: seed };
+    var mo = String(j.mood || "none").toLowerCase(); if (!MOODS[mo]) mo = "none";
+    return { prompt: p, style: st, aspect: ar, seed: seed, mood: mo, hd: !!j.hd };
   }
+  function dims(s) { var r = RATIOS[s.aspect], k = s.hd ? 1.35 : 1; return [Math.round(r[0] * k / 8) * 8, Math.round(r[1] * k / 8) * 8]; }
+  function fullP(s) { return s.prompt + (MOODS[s.mood || "none"] || MOODS.none)[1] + STYLES[s.style][1]; }
   function url(s, seed, model) {
-    var r = RATIOS[s.aspect], full = s.prompt + STYLES[s.style][1];
+    var r = dims(s), full = fullP(s);
     return "https://image.pollinations.ai/prompt/" + encodeURIComponent(full) + "?width=" + r[0] + "&height=" + r[1] + "&nologo=true&private=true&seed=" + seed + "&model=" + (model || "flux");
   }
   function chips(items, cur, kind) {
@@ -95,8 +106,9 @@
     return '<div class="im-card" id="' + id + '" data-id="' + id + '"><div class="im-top"><span>✦ IMAGE</span><em class="im-meta">' + esc(STYLES[s.style][0]) + " · " + s.aspect + '</em></div><div class="im-grid" id="' + id + '-g">' + cellHTML(id, s.seed, s) + "</div>" +
       '<div class="im-chips">' + chips(Object.keys(STYLES).map(function (k) { return [k, STYLES[k][0]] }), s.style, "style") + "</div>" +
       '<div class="im-chips">' + chips(Object.keys(RATIOS).map(function (k) { return [k, k] }), s.aspect, "aspect") + "</div>" +
-      '<div class="im-acts"><button type="button" onclick="PHR_IMG.more(this)">↻ Variation</button><button type="button" onclick="PHR_IMG.edit(this)">✎ Edit prompt</button><button type="button" onclick="PHR_IMG.save(this)">⇩ Save</button><button type="button" onclick="PHR_IMG.copy(this)">⧉ Prompt</button></div>' +
-      '<div class="im-edit" id="' + id + '-e"><textarea dir="auto" spellcheck="false">' + esc(s.prompt) + '</textarea><button type="button" onclick="PHR_IMG.apply(this)">Generate again</button></div></div>';
+      '<div class="im-chips">' + chips(Object.keys(MOODS).map(function (k) { return [k, MOODS[k][0]] }), s.mood, "mood") + '<button type="button" data-k="hd" class="' + (s.hd ? "on" : "") + '" onclick="PHR_IMG.hd(this)">HD</button></div>' +
+      '<div class="im-acts"><button type="button" onclick="PHR_IMG.more(this)">↻ Variation</button><button type="button" onclick="PHR_IMG.edit(this)">✎ Edit</button><button type="button" onclick="PHR_IMG.improve(this)">✦ Improve</button><button type="button" onclick="PHR_IMG.save(this)">⇩ Save</button><button type="button" onclick="PHR_IMG.share(this)">⤴ Share</button><button type="button" onclick="PHR_IMG.copy(this)">⧉ Prompt</button></div>' +
+      '<div class="im-edit" id="' + id + '-e"><textarea dir="auto" spellcheck="false">' + esc(s.prompt) + '</textarea><button type="button" onclick="PHR_IMG.apply(this)">Generate again</button> <button type="button" onclick="PHR_IMG.apply(this,1)" style="background:transparent;color:#E8C468;border:1px solid rgba(232,196,104,.5)">Tweak · keep look</button></div></div>';
   }
   function root(el) { return el.closest ? el.closest(".im-card") : null }
   function paintAll(id) {
@@ -104,7 +116,7 @@
     var cells = card.querySelectorAll(".im-cell");
     [].forEach.call(cells, function (c, i) { load(c, id, st.seeds[i] || st.seeds[0], 0) });
     var g = card.querySelector(".im-grid"); g.className = "im-grid" + (cells.length > 1 ? " two" : "");
-    var m = card.querySelector(".im-meta"); if (m) m.textContent = STYLES[st.s.style][0] + " · " + st.s.aspect;
+    var m = card.querySelector(".im-meta"); if (m) m.textContent = STYLES[st.s.style][0] + " · " + st.s.aspect + (st.s.hd ? " · HD" : "");
   }
   var MODELS = ["flux", "turbo", ""];
   function load(cell, id, seed, attempt) {
@@ -124,7 +136,7 @@
     var key = (LSget("phr_img_key") || "").trim();
     if (key) {
       /* optional personal API key: unlocks the watermark-free endpoint; falls back to the free one if anything fails */
-      var full = st.s.prompt + STYLES[st.s.style][1], r = RATIOS[st.s.aspect];
+      var full = fullP(st.s), r = dims(st.s);
       fetch("https://gen.pollinations.ai/image/" + encodeURIComponent(full) + "?width=" + r[0] + "&height=" + r[1] + "&seed=" + seed + "&model=flux&nologo=true", { headers: { Authorization: "Bearer " + key } })
         .then(function (res) { if (!res.ok) throw 0; return res.blob() })
         .then(function (bl) { if (cell._ver === ver) img.src = URL.createObjectURL(bl) })
@@ -148,8 +160,25 @@
       g.className = "im-grid two"; load(g.lastElementChild, o.id, seed, 0);
     },
     edit: function (b) { var o = cardOf(b); if (!o) return; var e = D.getElementById(o.id + "-e"); e.classList.toggle("on"); if (e.classList.contains("on")) { var t = e.querySelector("textarea"); setTimeout(function () { try { t.focus() } catch (x) { } }, 60) } },
-    apply: function (b) { var o = cardOf(b); if (!o || !o.st) return; var t = o.c.querySelector(".im-edit textarea").value.trim(); if (!t) return; o.st.s.prompt = t.slice(0, 900); o.st.seeds = [Math.floor(Math.random() * 99998) + 1]; o.c.querySelector(".im-grid").innerHTML = cellHTML(o.id, o.st.seeds[0], o.st.s); o.c.querySelector(".im-edit").classList.remove("on"); paintAll(o.id) },
-    copy: function (b) { var o = cardOf(b); if (!o || !o.st) return; var t = o.st.s.prompt + STYLES[o.st.s.style][1]; try { navigator.clipboard.writeText(t); toast("Prompt copied") } catch (e) { toast("Couldn't copy") } },
+    apply: function (b, keep) { var o = cardOf(b); if (!o || !o.st) return; var t = o.c.querySelector(".im-edit textarea").value.trim(); if (!t) return; o.st.s.prompt = t.slice(0, 900); if (!keep) o.st.seeds = [Math.floor(Math.random() * 99998) + 1]; else o.st.seeds = [o.st.seeds[0]]; o.c.querySelector(".im-grid").innerHTML = cellHTML(o.id, o.st.seeds[0], o.st.s); o.c.querySelector(".im-edit").classList.remove("on"); paintAll(o.id) },
+    copy: function (b) { var o = cardOf(b); if (!o || !o.st) return; var t = fullP(o.st.s); try { navigator.clipboard.writeText(t); toast("Prompt copied") } catch (e) { toast("Couldn't copy") } },
+    hd: function (b) { var o = cardOf(b); if (!o || !o.st) return; o.st.s.hd = !o.st.s.hd; b.classList.toggle("on", o.st.s.hd); paintAll(o.id) },
+    improve: function (b) {
+      var o = cardOf(b); if (!o || !o.st || typeof W.fetchAI !== "function") return; var old = b.textContent; if (b._busy) return; b._busy = 1; b.textContent = "✦ …";
+      var sys = "You are an expert image prompt engineer. Rewrite the user's image prompt into one richer ENGLISH prompt of 50-90 words: precise subject, setting, composition and camera angle, lighting, materials, color palette, mood, medium. Keep the original idea. No text-in-image, no quotes, no preamble. Reply with ONLY the prompt.";
+      W.fetchAI([{ role: "system", content: sys }, { role: "user", content: o.st.s.prompt }], false, false).then(function (r) {
+        var t = String(r || "").replace(/^["'\s]+|["'\s]+$/g, "").replace(/^prompt\s*:\s*/i, "").slice(0, 900); if (t.length < 12) throw 0;
+        o.st.s.prompt = t; o.c.querySelector(".im-edit textarea").value = t; o.st.seeds = [Math.floor(Math.random() * 99998) + 1]; o.c.querySelector(".im-grid").innerHTML = cellHTML(o.id, o.st.seeds[0], o.st.s); paintAll(o.id);
+      }).catch(function () { toast("Couldn't improve the prompt") }).then(function () { b._busy = 0; b.textContent = old });
+    },
+    share: function (b) {
+      var o = cardOf(b); if (!o) return; var cell = o.c.querySelector(".im-cell.ok"); if (!cell) { toast("Wait for the image first"); return }
+      fetch(cell.dataset.url).then(function (r) { return r.blob() }).then(function (bl) {
+        var f = new File([bl], "phraortes-image.png", { type: bl.type || "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f], text: o.st.s.prompt.slice(0, 120) });
+        throw 0;
+      }).catch(function (e) { if (e && e.name === "AbortError") return; API.save(b) });
+    },
     zoom: function (cell) { var u = cell.dataset.url; if (u && typeof W.openLightbox === "function") W.openLightbox(u) },
     save: function (b) {
       var o = cardOf(b); if (!o) return; var cell = o.c.querySelector(".im-cell.ok"); if (!cell) { toast("Wait for the image first"); return }
@@ -169,7 +198,7 @@
       try { finishTurn(aiId, renderMD(fence), fence, chat, dispHtml, txt, idx) } catch (e) { if (typeof W.animImgLoader === "function") W.animImgLoader(aiId, chat, dispHtml, txt, idx) }
     },
     prompt: function () {
-      return "\n\nIMAGE CREATION: you CAN create images. When the user asks you to make, generate, draw (as a picture), design or illustrate an image, photo, poster, wallpaper, avatar, logo or artwork, reply with one short friendly line in THEIR language, then exactly one fenced block: ```imagine\n{\"prompt\":\"<rich ENGLISH description: subject, setting, composition, lighting, mood, lens/medium, colours, details; 40-90 words; no text inside the image unless asked>\",\"style\":\"auto|photo|cinematic|anime|3d|illustration|watercolor|logo|pixel|sketch\",\"aspect\":\"1:1|4:5|3:2|16:9|9:16\"}\n```. Pick the style and aspect that fit the request (wallpaper for phone = 9:16, banner = 16:9, avatar = 1:1). Always translate the idea to English in the prompt, whatever language the user wrote. This OVERRIDES any rule about SVG: whenever the user asks you to draw, paint, illustrate, sketch or render a subject (a house, animal, person, character, scene, object, art, \"نقاشی\"), produce this image block, never SVG and never a childish drawing. For draw/paint requests choose style 3d (or cinematic/photo/illustration when the user implies it) and write a premium prompt: precise subject, materials, camera angle, professional lighting, depth, background, colour palette, \"ultra detailed, sharp focus, 4k\". Never say you cannot create images. For a logo or flat vector, use style logo. Do not describe the picture again after the block.";
+      return "\n\nIMAGE CREATION: you CAN create images. When the user asks you to make, generate, draw (as a picture), design or illustrate an image, photo, poster, wallpaper, avatar, logo or artwork, reply with one short friendly line in THEIR language, then exactly one fenced block: ```imagine\n{\"prompt\":\"<rich ENGLISH description: subject, setting, composition, lighting, mood, lens/medium, colours, details; 40-90 words; no text inside the image unless asked>\",\"style\":\"auto|photo|cinematic|anime|3d|illustration|watercolor|logo|pixel|sketch|neon|oil|iso|product|fantasy|clay|minimal\",\"aspect\":\"1:1|4:5|3:2|16:9|9:16|2:3|21:9\",\"mood\":\"none|golden|moody|soft|night|dream|bold\"}\n```. Pick the style and aspect that fit the request (wallpaper for phone = 9:16, banner = 16:9, avatar = 1:1). Always translate the idea to English in the prompt, whatever language the user wrote. This OVERRIDES any rule about SVG: whenever the user asks you to draw, paint, illustrate, sketch or render a subject (a house, animal, person, character, scene, object, art, \"نقاشی\"), produce this image block, never SVG and never a childish drawing. For draw/paint requests choose style 3d (or cinematic/photo/illustration when the user implies it) and write a premium prompt: precise subject, materials, camera angle, professional lighting, depth, background, colour palette, \"ultra detailed, sharp focus, 4k\". Never say you cannot create images. For a logo or flat vector, use style logo. Do not describe the picture again after the block.";
     }
   };
   function toast(t) { try { if (typeof W.showToast === "function") W.showToast(t, "info") } catch (e) { } }
