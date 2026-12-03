@@ -141,6 +141,14 @@
         .then(function (res) { if (!res.ok) throw 0; return res.blob() })
         .then(function (bl) { if (cell._ver === ver) img.src = URL.createObjectURL(bl) })
         .catch(function () { if (cell._ver === ver) img.src = url(st.s, seed, MODELS[attempt] || "") });
+    } else if (attempt === 0 && !LSget("phr_img_nocf")) {
+      /* Cloudflare Workers AI (FLUX) through our own Worker; any failure falls back to the free Pollinations endpoint */
+      var base = (function () { try { return WORKER_BASE_URL } catch (e) { return "https://phraortes-api.esmaeilimatin20.workers.dev" } })();
+      var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort() }, 45000);
+      fetch(base + "/api/img", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: fullP(st.s) }), signal: ctl.signal })
+        .then(function (res) { clearTimeout(tm); if (!res.ok) throw 0; return res.blob() })
+        .then(function (bl) { if (!bl.size || bl.type.indexOf("image") !== 0) throw 0; if (cell._ver === ver) img.src = URL.createObjectURL(bl) })
+        .catch(function () { clearTimeout(tm); if (cell._ver === ver) img.src = url(st.s, seed, MODELS[0]) });
     } else img.src = url(st.s, seed, MODELS[attempt] || "");
   }
   function cardOf(el) { var c = root(el); return c ? { c: c, id: c.dataset.id, st: ST[c.dataset.id] } : null }
