@@ -106,7 +106,7 @@
     var old = W.stemGuide; if (typeof old !== "function" || old.__a2) return false;
     var w = function (c, txt) {
       var g = ""; try { g = old.apply(this, arguments); } catch (e) { g = ""; }
-      try { if (on("phr_3d", true) && W.PHR_MODEL3D && OBJ.test(txt || "") && !NOT.test(txt || "")) g += "\n\n" + W.PHR_MODEL3D.prompt() + OVR; } catch (e) {}
+      try { if (on("phr_3d", true) && W.PHR_MODEL3D && OBJ.test(txt || "") && !NOT.test(txt || "")) g += "\n\n" + W.PHR_MODEL3D.prompt(txt) + OVR; } catch (e) {}
       return g;
     };
     w.__a2 = 1; W.stemGuide = w; return true;
@@ -134,7 +134,7 @@
       btn.onclick = async function () {
         btn.disabled = true; btn.textContent = fa(txt) ? "در حال ساخت…" : "Building…";
         try {
-          var sys = W.PHR_MODEL3D.prompt() + "\n\nReply with ONLY one ```model3d block, nothing else.";
+          var sys = W.PHR_MODEL3D.prompt(txt) + "\n\nReply with ONLY one ```model3d block, nothing else.";
           var r = await W.fetchAI([{ role: "system", content: sys }, { role: "user", content: txt }], false, false); r = String(r || "");
           var m = r.match(/```(?:model3d|json)?\s*([\s\S]*?)(?:```|$)/); var raw = m ? m[1] : r;
           W.PHR_MODEL3D.parse(raw); /* throws if unusable (truncated JSON is repaired inside) */

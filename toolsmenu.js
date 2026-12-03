@@ -8,7 +8,7 @@
   var LS = function (k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v) } catch (e) { } return null };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] }) }
   var use = {}; try { use = JSON.parse(LS(KEY) || "{}") } catch (e) { }
-  var cat = "all", q = "", built = false, tiles = [];
+  var cat = "all", q = "", built = false, tiles = [], view = LS("phr_tm_view") || "grid";
 
   function css() {
     if (D.getElementById("tm-css")) return; var s = D.createElement("style"); s.id = "tm-css";
@@ -17,7 +17,7 @@
       "#tools-menu.tm3{padding-bottom:calc(10px + env(safe-area-inset-bottom))!important}",
       "#tm2{box-sizing:border-box;width:100%;min-width:0;padding:2px 12px 6px;font-family:'Space Grotesk','Vazirmatn',-apple-system,system-ui,sans-serif}",
       "#tm2 .r1{min-width:0;display:flex;gap:8px;align-items:center}",
-      "#tm2 .sb{flex:1;display:flex;align-items:center;gap:9px;height:42px;padding:0 13px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.09);color:rgba(255,255,255,.5)}",
+      "#tm2 .sb{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:9px;height:42px;padding:0 13px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.09);color:rgba(255,255,255,.5)}",
       "#tm2 .sb input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font-weight:500;font-size:15px;line-height:1.2;-webkit-user-select:text;user-select:text}#tm2 .sb input::placeholder{color:rgba(255,255,255,.42)}",
       "#tm2 .sq{flex:none;width:42px;height:42px;border-radius:14px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.07);color:rgba(255,255,255,.85);display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;padding:0}#tm2 .sq:active{transform:scale(.94)}",
       "#tm2 .sq b{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;border-radius:8px;padding:0 4px;background:var(--p,#E8C468);color:#1a1205;font:800 9.5px/16px inherit;text-align:center}",
@@ -33,6 +33,19 @@
       "#tm2 .mi svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}",
       "#tm2 .tx{min-width:0;flex:1}#tm2 .tx b{display:block;font-weight:650;font-size:13.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tm2 .tx small{display:block;margin-top:2px;font-weight:400;font-size:11px;line-height:1.2;color:rgba(255,255,255,.46);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
       "#tm2 .em{grid-column:1/-1;text-align:center;padding:26px 0;color:rgba(255,255,255,.45);font-size:13.5px}",
+      "#tools-menu.tm3 .tw,#tools-menu.tm3 .sheet-grip+.tw{display:none!important}",
+      "#tools-menu.tm3{max-height:84vh!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch}",
+      "#tm2 .vt{flex:none;margin-inline-start:auto;display:flex;gap:2px;padding:3px;border-radius:12px;background:rgba(255,255,255,.07)}#tm2 .vt button{width:32px;height:28px;border-radius:9px;border:0;background:none;color:rgba(255,255,255,.5);display:grid;place-items:center;padding:0;cursor:pointer}#tm2 .vt button.on{background:rgba(255,255,255,.14);color:#fff}",
+      "#tm2 .ch{align-items:center}#tm2 .ch .sc{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}#tm2 .ch .sc::-webkit-scrollbar{display:none}",
+      "#tm2 .gl{margin:16px 4px 8px;font:700 9.5px 'Space Mono',ui-monospace,monospace;letter-spacing:.18em;color:rgba(255,255,255,.4);text-transform:uppercase}",
+      "#tm2 .g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 4px}",
+      "#tm2 .tg{display:flex;flex-direction:column;align-items:center;gap:7px;padding:4px 0;background:none;border:0;color:#fff;font:inherit;cursor:pointer;min-width:0;-webkit-tap-highlight-color:transparent}#tm2 .tg:active{transform:scale(.93)}",
+      "#tm2 .tg .mi{width:54px;height:54px;border-radius:18px}#tm2 .tg .mi svg{width:24px;height:24px}",
+      "#tm2 .tg span.n{font-weight:600;font-size:11.5px;line-height:1.2;text-align:center;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}",
+      "#tm2 .ls{display:flex;flex-direction:column}",
+      "#tm2 .rw{display:flex;align-items:center;gap:13px;padding:10px 4px;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.06);color:#fff;font:inherit;text-align:start;cursor:pointer;min-width:0;-webkit-tap-highlight-color:transparent}#tm2 .rw:last-child{border-bottom:0}#tm2 .rw:active{background:rgba(255,255,255,.05)}",
+      "#tm2 .rw .mi{width:42px;height:42px;border-radius:14px}#tm2 .rw .tx b{font-size:14.5px}#tm2 .rw .tx small{font-size:12px}#tm2 .rw .ch2{color:rgba(255,255,255,.3);font-size:18px}",
+      "body.light-theme #tm2 .tg,body.light-theme #tm2 .rw{color:#241c0e}body.light-theme #tm2 .vt{background:rgba(0,0,0,.06)}body.light-theme #tm2 .vt button.on{background:rgba(0,0,0,.1);color:#241c0e}",
       "body.light-theme #tm2 .sb,body.light-theme #tm2 .sq{background:rgba(0,0,0,.05);border-color:rgba(0,0,0,.1);color:#241c0e}body.light-theme #tm2 .sb input{color:#241c0e}body.light-theme #tm2 .cd,body.light-theme #tm2 .rc button{color:#241c0e}body.light-theme #tm2 .tx small{color:rgba(36,28,14,.55)}body.light-theme #tm2 .ch button{background:rgba(0,0,0,.06);color:#4a3f2a}"
     ].join("\n");
     D.head.appendChild(s);
@@ -52,6 +65,13 @@
   function card(t, small) {
     return '<button type="button" class="cd" style="--tc:' + esc(t.c) + '" data-n="' + esc(t.n) + '"><span class="mi">' + t.i + '</span><span class="tx"><b>' + esc(t.n) + "</b>" + (t.s ? "<small>" + esc(t.s) + "</small>" : "") + "</span></button>";
   }
+  function tg(t) { return '<button type="button" class="tg" style="--tc:' + esc(t.c) + '" data-n="' + esc(t.n) + '"><span class="mi">' + t.i + '</span><span class="n">' + esc(t.n) + "</span></button>" }
+  function rw(t) { return '<button type="button" class="rw" style="--tc:' + esc(t.c) + '" data-n="' + esc(t.n) + '"><span class="mi">' + t.i + '</span><span class="tx"><b>' + esc(t.n) + "</b>" + (t.s ? "<small>" + esc(t.s) + "</small>" : "") + '</span><span class="ch2">\u203a</span></button>' }
+  function body(list, groups, qq) {
+    if (!list.length) return '<div class="em">' + (D.documentElement.dir === "rtl" ? "ابزاری پیدا نشد" : "No tool matches") + "</div>";
+    var show = (cat === "all" && !qq) ? groups : [null], f = view === "list" ? rw : tg, wrap = view === "list" ? "ls" : "g4";
+    return show.map(function (g) { var items = g === null ? list : list.filter(function (t) { return t.g === g }); if (!items.length) return ""; return (g !== null ? '<div class="gl">' + esc(g) + "</div>" : "") + '<div class="' + wrap + '">' + items.map(f).join("") + "</div>" }).join("");
+  }
   function render() {
     var box = D.getElementById("tm2"); if (!box) return;
     tiles = read(); if (!tiles.length) return;
@@ -64,8 +84,8 @@
       '<button type="button" class="sq" data-a="chat" aria-label="Search this chat"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/><circle cx="12" cy="11.5" r="2.6"/><path d="M14 13.5l2 2"/></svg></button>' +
       '<button type="button" class="sq" data-a="pin" aria-label="Pinned messages"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a5 5 0 0 0-5 5c0 3.5 5 10 5 10s5-6.5 5-10a5 5 0 0 0-5-5z"/><circle cx="12" cy="7" r="1.8"/><path d="M12 17v5"/></svg>' + (pc ? "<b>" + pc + "</b>" : "") + "</button></div>" +
       (rec.length && !qq && cat === "all" ? '<div class="rl on">' + (fa ? "اخیر" : "RECENT") + '</div><div class="rc on">' + rec.map(function (t) { return '<button type="button" data-n="' + esc(t.n) + '" style="--tc:' + esc(t.c) + '"><span class="mi">' + t.i + "</span>" + esc(t.n) + "</button>" }).join("") + "</div>" : "") +
-      '<div class="ch"><button type="button" data-c="all" class="' + (cat === "all" ? "on" : "") + '">' + (fa ? "همه" : "All") + "</button>" + groups.map(function (g) { return '<button type="button" data-c="' + esc(g) + '" class="' + (cat === g ? "on" : "") + '">' + esc(g) + "</button>" }).join("") + "</div>" +
-      '<div class="gd">' + (list.length ? list.map(card).join("") : '<div class="em">' + (fa ? "ابزاری پیدا نشد" : "No tool matches") + "</div>") + "</div>";
+      '<div class="ch"><div class="sc"><button type="button" data-c="all" class="' + (cat === "all" ? "on" : "") + '">' + (fa ? "همه" : "All") + "</button>" + groups.map(function (g) { return '<button type="button" data-c="' + esc(g) + '" class="' + (cat === g ? "on" : "") + '">' + esc(g) + "</button>" }).join("") + '</div><div class="vt"><button type="button" data-v="grid" class="' + (view === "grid" ? "on" : "") + '" aria-label="Grid"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></button><button type="button" data-v="list" class="' + (view === "list" ? "on" : "") + '" aria-label="List"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div></div>' +
+      body(list, groups, qq);
     var inp = D.getElementById("tm-q"); if (inp) inp.oninput = function () { q = inp.value; var p = inp.selectionStart; render(); var n = D.getElementById("tm-q"); if (n) { n.focus(); try { n.setSelectionRange(p, p) } catch (e) { } } };
   }
   function run(name) {
@@ -79,7 +99,8 @@
     css(); if (built && D.getElementById("tm2")) return true;
     var box = D.createElement("div"); box.id = "tm2"; m.appendChild(box); m.classList.add("tm3"); built = true;
     box.addEventListener("click", function (e) {
-      var b = e.target.closest("[data-n],[data-c],[data-a]"); if (!b) return;
+      var b = e.target.closest("[data-n],[data-c],[data-a],[data-v]"); if (!b) return;
+      if (b.dataset.v) { view = b.dataset.v; LS("phr_tm_view", view); render(); return }
       if (b.dataset.n) run(b.dataset.n);
       else if (b.dataset.c) { cat = b.dataset.c; render() }
       else if (b.dataset.a === "chat") { try { W.closeAllDropMenus() } catch (e) { } setTimeout(function () { try { W.openChatSearch() } catch (e) { } }, 30) }

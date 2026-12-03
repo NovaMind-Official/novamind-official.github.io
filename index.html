@@ -3650,38 +3650,24 @@ setInterval(()=>{
 function fillAndFocus(text){uiInput.value=text;autoResize(uiInput);uiInput.focus()}
 function renderHallDashboard(){
   const persona=customPersonas.find(p=>p.id===activePersonaId);
-  const coreLabel=MODEL_NAMES[activeModel]||"Prime 2.4";
-  const recentChats=chats.filter(c=>c.msgs&&c.msgs.length).sort((a,b)=>b.id-a.id).slice(0,3);
-
+  const recentChats=chats.filter(c=>c.msgs&&c.msgs.length).sort((a,b)=>b.id-a.id).slice(0,2);
   const hr=new Date().getHours();
-  const greet=hr<5?"Still up?":hr<12?"Good morning":hr<17?"Good afternoon":hr<22?"Good evening":"Late-night session";
+  let nm="";try{nm=(localStorage.getItem("phr_name")||localStorage.getItem("phraortes_name")||"").trim().split(/\s+/)[0]||""}catch(_){}
+  const greet=hr<5?"Still up":hr<12?"Good morning":hr<17?"Good afternoon":hr<22?"Good evening":"Late night";
   const greetSub=hr<5?"Quiet hours are made for deep work.":hr<12?"A fresh mind. What shall we learn today?":hr<17?"Let's get something done.":hr<22?"Time to review and wrap up the day.":"Let's make tonight count.";
-  const POOL=hr<5||hr>=22?[["🧠","Quiz me before I sleep"],["📚","Explain this like I'm new"],["🗓️","Plan tomorrow for me"]]:hr<12?[["🗓️","Plan my study day"],["🧠","Quiz me on a topic"],["💡","Explain something simply"]]:hr<17?[["📐","Solve a problem step by step"],["💻","Help me write some code"],["📊","Analyze my data"]]:[["🔁","Summarize what I studied today"],["🃏","Make flashcards for tomorrow"],["✉️","Draft a professional email"]];
-  const sugRow=`<div class="hall-section-label" style="margin-top:14px">Try asking</div><div class="hall-quick-row">`+POOL.map(([ic,t])=>`<div class="hall-chip" onclick="fillAndFocus(${escapeHtml(JSON.stringify(t))})"><span class="hc-ico">${ic}</span>${escapeHtml(t)}</div>`).join("")+`</div>`;
-  let quickHTML;
-  if(customPersonas.length){
-    quickHTML=`<div class="hall-section-label">Your Assistants</div><div class="hall-quick-row">`+
-      customPersonas.slice(0,4).map(p=>`<div class="hall-chip" style="--hc:${p.color}" onclick="activatePersona('${p.id}');uiInput.focus()">${p.emoji} ${escapeHtml(p.name)}</div>`).join("")+
-      `</div>`;
-  }else if(recentChats.length){
-    quickHTML=`<div class="hall-section-label">Pick up where you left off</div><div class="hall-quick-row">`+
-      recentChats.map(c=>`<div class="hall-chip" onclick="loadChat(${c.id})">${c.icon||"💬"} ${escapeHtml(c.name)}</div>`).join("")+
-      `</div>`+sugRow;
-  }else{
-    quickHTML=sugRow.replace(' style="margin-top:14px"',"");
-  }
-
-  return `<div class="hall-dashboard">
-    <div class="sph" id="sph"><div class="sph-glow"></div><div class="sph-g"><div class="sph-s"><i class="m1"></i><i class="m2"></i><i class="m3"></i><i class="m4"></i><i class="e1"></i><i class="e2"></i><i class="e3"></i></div><div class="sph-c"></div></div></div>
-    <h2 class="hall-hello">${greet.replace(/^(\S+)(.*)$/,(m,a,b)=>a+(b?"<em>"+b+"</em>":""))}</h2>
+  const POOL=hr<5||hr>=22?[["🧠","Quiz me before I sleep"],["🗓️","Plan tomorrow for me"],["📚","Explain this like I'm new"]]:hr<12?[["🗓️","Plan my study day"],["🧠","Quiz me on a topic"],["💡","Explain something simply"]]:hr<17?[["📐","Solve a problem step by step"],["💻","Help me write some code"],["📊","Analyze my data"]]:[["🔁","Summarize what I studied today"],["🃏","Make flashcards for tomorrow"],["✉️","Draft a professional email"]];
+  const row=(ic,t,fn)=>`<button class="hq-row" onclick="${fn}"><span class="hq-ic">${ic}</span><span class="hq-t">${escapeHtml(t)}</span><svg class="hq-ar" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>`;
+  let list="";
+  if(recentChats.length)list+=`<div class="hq-lbl">Continue</div>`+recentChats.map(c=>row(c.icon||"💬",c.name,`loadChat(${c.id})`)).join("");
+  list+=`<div class="hq-lbl">${recentChats.length?"Or try":"Try asking"}</div>`+POOL.slice(0,recentChats.length?2:3).map(([ic,t])=>row(ic,t,`fillAndFocus(${escapeHtml(JSON.stringify(t))})`)).join("");
+  const assist=customPersonas.length?`<div class="hq-as">`+customPersonas.slice(0,4).map(p=>`<button class="hq-p${p.id===activePersonaId?" on":""}" style="--hc:${p.color}" onclick="activatePersona('${p.id}');uiInput.focus()">${p.emoji} ${escapeHtml(p.name)}</button>`).join("")+`</div>`:"";
+  return `<div class="hall-dashboard hq">
+    <div class="sph" id="sph"><div class="sph-glow"></div><div class="sph-g"><div class="sph-s"><i class="m1"></i><i class="m2"></i><i class="m3"></i><i class="m4"></i><i class="e1"></i><i class="e2"></i><i class="e3"></i></div><div class="sph-c"></div></div><b class="hq-r r1"></b><b class="hq-r r2"></b></div>
+    <h2 class="hall-hello">${greet}${nm?`<em>, ${escapeHtml(nm)}</em>`:""}</h2>
     <p class="hall-sub2">${greetSub}</p>
-    <div class="hall-wordmark">Phraortes</div>
-    <p class="hall-tagline">THE THRONE AWAITS YOUR WORD</p>
-    <div class="hall-status-row">
-      <div class="hall-status-pill">${coreLabel}</div>
-      ${persona?`<div class="hall-status-pill" style="border-color:${persona.color}55;color:${persona.color}">${persona.emoji} ${escapeHtml(persona.name)}</div>`:""}
-    </div>
-    ${quickHTML}
+    <div class="hall-wordmark"></div><p class="hall-tagline"></p>
+    ${assist}
+    <div class="hq-list">${list}</div>
   </div>`;
 }
 function companionHTML(id,state,small){
@@ -8467,6 +8453,36 @@ body:not(.light-theme) .aura-call-btn::after{inset:-4px;border:1px solid rgba(24
 @keyframes v14ring{0%{transform:scale(.9);opacity:.5}100%{transform:scale(1.25);opacity:0}}
 body:not(.light-theme) .aura-call-btn svg{width:17px;height:17px}
 @media(prefers-reduced-motion:reduce){body:not(.light-theme) #send-btn::before,body:not(.light-theme) .aura-call-btn::after{animation:none}}
+</style>
+<style id="home7">
+body .hall-dashboard.hq{padding:30px 22px 8px;gap:0;max-width:440px;margin:0 auto;width:100%}
+body .hq .sph{width:132px;height:132px;margin:0 auto 22px}
+body .hq .sph-s .e2{transform:rotateX(90deg) translateZ(34px) scale(.84)}body .hq .sph-s .e3{transform:rotateX(90deg) translateZ(-34px) scale(.84)}
+.hq-r{position:absolute;inset:-26px;border-radius:50%;border:1px solid color-mix(in srgb,var(--p) 22%,transparent);pointer-events:none;animation:hqR 5.5s ease-out infinite;opacity:0}
+.hq-r.r2{animation-delay:2.75s}
+@keyframes hqR{0%{transform:scale(.62);opacity:.7}100%{transform:scale(1.35);opacity:0}}
+body .hq .hall-hello{font-size:clamp(28px,7.6vw,36px);margin:0 0 8px;font-weight:600}
+body .hq .hall-sub2{font-size:14px;margin:0 0 26px;opacity:.75}
+body .hq .hall-wordmark,body .hq .hall-tagline,body .hq .hall-status-row{display:none}
+.hq-list{width:100%;text-align:left;display:flex;flex-direction:column}
+.hq-lbl{font-family:'Space Mono',monospace;font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.34);margin:14px 4px 4px}
+.hq-row{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:13px;padding:14px 6px;border-bottom:1px solid rgba(255,255,255,.07);cursor:pointer;color:rgba(255,255,255,.86);font-size:14.5px;font-weight:500;-webkit-tap-highlight-color:transparent;transition:background .2s,padding .25s}
+.hq-row:last-child{border-bottom:0}
+.hq-row:active{background:color-mix(in srgb,var(--p) 10%,transparent);padding-left:12px;border-radius:12px}
+.hq-ic{font-size:17px;width:24px;text-align:center;flex:none}
+.hq-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hq-ar{flex:none;opacity:.35}
+.hq-as{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:-8px 0 18px}
+.hq-p{all:unset;padding:6px 12px;border-radius:99px;font-size:12px;color:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.1);cursor:pointer}
+.hq-p.on{color:var(--hc,var(--p));border-color:var(--hc,var(--p))}
+body .hq .v5-strip{margin-top:18px;opacity:.7}
+body.light-theme .hq-lbl{color:var(--ink3)}body.light-theme .hq-row{color:var(--ink);border-color:rgba(43,35,19,.09)}body.light-theme .hq-p{color:var(--ink2);border-color:rgba(43,35,19,.14)}
+#chat-box .msg-wrap:has(#welcome-persona){display:none}
+body .hq .sph-c{transform:none}
+body .hq .v5-strip{gap:0;justify-content:center;margin-top:12px}
+body .hq .v5-strip button{background:none;border:0;border-radius:0;color:rgba(255,255,255,.5);font-weight:600;padding:8px 14px;backdrop-filter:none;-webkit-backdrop-filter:none}
+body .hq .v5-strip button+button{border-left:1px solid rgba(255,255,255,.12)}
+@media(prefers-reduced-motion:reduce){.hq-r{animation:none}}
 </style>
 </body>
 </html>
