@@ -5,8 +5,8 @@
   "use strict";
   var W = window, D = document;
   var STYLES = {
-    auto: ["Auto", ", highly detailed, sharp focus, professional quality, 4k"],
-    photo: ["Photo", ", ultra realistic photograph, natural lighting, 85mm lens, shallow depth of field, sharp focus, high detail"],
+    auto: ["Auto", ", natural look, realistic proportions and correct anatomy, soft natural light, true-to-life colors, subtle real-world imperfections, not oversaturated, not plastic, sharp focus"],
+    photo: ["Photo", ", candid documentary photograph shot on a full-frame camera, 50mm lens, natural available light, true-to-life muted colors, realistic skin texture with pores, natural film grain, authentic imperfections, correct anatomy and hands, no airbrushing, no HDR, not oversaturated, not CGI, not plastic"],
     cinematic: ["Cinematic", ", cinematic still, dramatic lighting, anamorphic lens, film grain, rich color grading"],
     anime: ["Anime", ", anime illustration, clean line art, vibrant colors, studio quality"],
     "3d": ["3D", ", professional 3D render, Pixar-quality, soft studio lighting, global illumination, subsurface scattering, ultra detailed, octane render, 8k"],
