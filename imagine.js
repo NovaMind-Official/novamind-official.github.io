@@ -146,7 +146,7 @@
       var base = (function () { try { return WORKER_BASE_URL } catch (e) { return "https://phraortes-api.esmaeilimatin20.workers.dev" } })();
       var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort() }, 45000);
       var why = function (m) { try { console.warn("[img] cloudflare failed:", m); localStorage.setItem("phr_img_cferr", String(m).slice(0, 160)) } catch (e) { } if (cell._ver === ver) { var tg = cell.querySelector(".im-cf") || cell.appendChild(D.createElement("div")); tg.className = "im-cf"; tg.style.cssText = "position:absolute;left:8px;bottom:8px;padding:3px 8px;border-radius:8px;background:rgba(0,0,0,.65);color:#ffb4a8;font:600 10px monospace;z-index:3;max-width:90%"; tg.textContent = "CF: " + String(m).slice(0, 70) } };
-      fetch(base + "/api/img", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: fullP(st.s) }), signal: ctl.signal })
+      fetch(base + "/api/img", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: fullP(st.s), width: dims(st.s)[0], height: dims(st.s)[1], seed: seed }), signal: ctl.signal })
         .then(function (res) { clearTimeout(tm); if (!res.ok) return res.text().then(function (t) { throw "HTTP " + res.status + " " + t.replace(/\s+/g, " ") }); return res.blob() })
         .then(function (bl) { if (!bl.size || bl.type.indexOf("image") !== 0) throw "bad type " + bl.type + " " + bl.size; if (cell._ver === ver) img.src = URL.createObjectURL(bl) })
         .catch(function (e) { clearTimeout(tm); why(e && e.message ? e.message : e); if (cell._ver === ver) img.src = url(st.s, seed, MODELS[0]) });
