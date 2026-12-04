@@ -20,7 +20,7 @@
     });
   };
   window.PHR_pdfImages = async function (file, max, from) {
-    var buf = await file.arrayBuffer(), pdf = await pdfjsLib.getDocument({ data: buf }).promise, out = [], n = Math.min(pdf.numPages, (from || 1) + (max || 4) - 1);
+    if (window.PHR_LIBS) await PHR_LIBS.need(0); var buf = await file.arrayBuffer(), pdf = await pdfjsLib.getDocument({ data: buf }).promise, out = [], n = Math.min(pdf.numPages, (from || 1) + (max || 4) - 1);
     for (var p = from || 1; p <= n; p++) {
       var page = await pdf.getPage(p), vp = page.getViewport({ scale: 1 }), k = Math.min(2, 1200 / vp.width), v = page.getViewport({ scale: k });
       var c = document.createElement("canvas"); c.width = Math.round(v.width); c.height = Math.round(v.height); var x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);

@@ -1,12 +1,12 @@
 /* Phraortes service worker
- * - App files (same origin): network-first with a 3.5 s timeout, cached copy as the offline fallback,
- *   so updates ship immediately but the app still opens with no signal.
+ * - App files (same origin): cache first + background refresh, so the app opens instantly even on a slow or filtered network;
+ *   a new VERSION re-downloads every file on install and takes over on the next open.
  * - Third-party libraries/fonts (jsDelivr, cdnjs, Google Fonts): stale-while-revalidate.
  * - Never touches API calls, POSTs, or anything else cross-origin (chat, payments, OAuth stay live).
  * Bump VERSION to force every device to drop old caches.
  */
-const VERSION = "phraortes-v2-97";
-const SHELL = ["./", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "security.js", "artifacts.js", "pylab.js", "coach.js", "mission.js", "lab.js", "docs.js", "research.js", "learn.js", "chartboard.js", "learner.js", "payment.js", "plans.js", "life.js", "databoard.js", "studio.js", "tasks.js","aura-stage.js","agent.js","hands.js", "wake.js", "board.js", "brain.js", "console.js", "imagine.js", "capture.js", "agentpanel.js", "autopilot.js", "look.js", "keys.js", "premortem.js", "council.js", "gateway.js", "exportfile.js", "toolsmenu.js", "smart.js", "shadow.js", "acct2.js", "acct3.js", "code2.js", "share.js", "fx2.js", "acts2.js", "mfile.js", "projmem.js", "plan2.js", "dash2.js", "docstudio.js", "stepsui.js", "model3d.js", "studio2.js", "agent2.js","voice.js", "studio-frame.html", "katex.min.js", "mhchem.min.js", "katex.min.css"];
+const VERSION = "phraortes-v2-98";
+const SHELL = ["./", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "security.js", "perf.js", "lib/purify.min.js", "lib/marked.min.js", "artifacts.js", "pylab.js", "coach.js", "mission.js", "lab.js", "docs.js", "research.js", "learn.js", "chartboard.js", "learner.js", "payment.js", "plans.js", "life.js", "databoard.js", "studio.js", "tasks.js","aura-stage.js","agent.js","hands.js", "wake.js", "board.js", "brain.js", "console.js", "imagine.js", "capture.js", "agentpanel.js", "autopilot.js", "look.js", "keys.js", "premortem.js", "council.js", "gateway.js", "exportfile.js", "toolsmenu.js", "smart.js", "shadow.js", "acct2.js", "acct3.js", "code2.js", "share.js", "fx2.js", "acts2.js", "mfile.js", "projmem.js", "plan2.js", "dash2.js", "docstudio.js", "stepsui.js", "model3d.js", "studio2.js", "agent2.js","voice.js", "studio-frame.html", "katex.min.js", "mhchem.min.js", "katex.min.css"];
 const CDN_HOSTS = ["cdn.jsdelivr.net", "cdnjs.cloudflare.com", "fonts.googleapis.com", "fonts.gstatic.com"];
 
 self.addEventListener("install", (e) => {
@@ -37,6 +37,15 @@ async function networkFirst(req) {
   }
 }
 
+/* page loads: serve the cached shell instantly (works on slow / filtered networks), refresh it in the background */
+async function navFast(req) {
+  const cache = await caches.open(VERSION);
+  const hit = (await cache.match(req, { ignoreSearch: true })) || (await cache.match("./"));
+  const refresh = fetch(req).then((res) => { if (res && res.ok) cache.put(req, res.clone()); return res; }).catch(() => null);
+  if (hit) { refresh.catch(() => null); return hit; }
+  return (await refresh) || Response.error();
+}
+
 async function staleWhileRevalidate(req) {
   const cache = await caches.open(VERSION);
   const hit = await cache.match(req);
@@ -49,6 +58,6 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.pathname.includes("/api/") || url.hostname.endsWith("workers.dev")) return;
-  if (url.origin === self.location.origin) { e.respondWith(networkFirst(req)); return; }
+  if (url.origin === self.location.origin) { e.respondWith(req.mode === "navigate" ? navFast(req) : staleWhileRevalidate(req)); return; }
   if (CDN_HOSTS.includes(url.hostname)) { e.respondWith(staleWhileRevalidate(req)); }
 });

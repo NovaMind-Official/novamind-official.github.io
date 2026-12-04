@@ -42,7 +42,19 @@
       ".im-cell img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .7s}",
       ".im-cell.ok img{opacity:1}",
       ".im-cell .sh{position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(232,196,104,.13) 50%,transparent 70%) 0 0/250% 100%,radial-gradient(circle at 50% 50%,rgba(232,196,104,.07),transparent 70%);animation:imsh 1.6s linear infinite}",
-      ".im-cell.ok .sh,.im-cell.bad .sh{display:none}",
+      ".im-cell.ok .sh,.im-cell.bad .sh,.im-cell .sh{display:none}",
+      ".im-cell .aur{position:absolute;inset:0;overflow:hidden;transition:opacity .9s;background:#0d0b08}",
+      ".im-cell .aur b{position:absolute;inset:-10%;filter:blur(34px);animation:imab 4.5s ease-in-out infinite alternate}",
+      ".im-cell .aur i{position:absolute;width:62%;height:50%;border-radius:50%;background:radial-gradient(#e8c468,transparent 70%);opacity:.75}",
+      ".im-cell .aur i:nth-child(1){left:-12%;top:4%}.im-cell .aur i:nth-child(2){right:-16%;top:36%;background:radial-gradient(#7a4cff,transparent 70%)}.im-cell .aur i:nth-child(3){left:18%;bottom:-12%;background:radial-gradient(#00c2ff,transparent 70%)}",
+      "@keyframes imab{to{transform:translate(8%,6%) scale(1.16)}}",
+      ".im-cell.rv .aur{opacity:0;pointer-events:none;transition:opacity 1.8s linear}",".im-cell.ok .aur,.im-cell.bad .aur{opacity:0;pointer-events:none}",
+      ".im-cell.ok .aur{display:none}",
+      ".im-cell .pc{position:absolute;left:50%;top:46%;width:74px;height:74px;margin:-37px 0 0 -37px;display:grid;place-items:center;font:700 15px 'Space Mono',ui-monospace,monospace;color:#fff;transition:opacity .4s}",
+      ".im-cell .pc svg{position:absolute;inset:0;transform:rotate(-90deg)}",
+      ".im-cell.ok .pc,.im-cell.bad .pc{display:none}",
+      ".im-cell canvas.rvc{position:absolute;inset:0;width:100%;height:100%;z-index:2}",
+      ".im-cell .rvl{position:absolute;left:0;right:0;height:3px;z-index:3;background:linear-gradient(90deg,transparent,#e8c468,transparent);box-shadow:0 0 22px 6px rgba(232,196,104,.55)}",
       "@keyframes imsh{to{background-position:-250% 0,0 0}}",
       ".im-cell .st{position:absolute;left:0;right:0;bottom:10px;text-align:center;font:600 11px/1 'Space Mono',ui-monospace,monospace;letter-spacing:.12em;color:#c7b27a}",
       ".im-cell.ok .st{display:none}",
@@ -93,7 +105,7 @@
     return items.map(function (k) { return '<button type="button" class="' + (k[0] === cur ? "on" : "") + '" data-k="' + kind + '" data-v="' + esc(k[0]) + '" onclick="PHR_IMG.pick(this)">' + esc(k[1]) + "</button>" }).join("");
   }
   function cellHTML(id, seed, s) {
-    return '<div class="im-cell" data-seed="' + seed + '" data-try="0" style="--ar:' + RATIOS[s.aspect][0] + "/" + RATIOS[s.aspect][1] + '" onclick="PHR_IMG.zoom(this)"><div class="sh"></div><div class="st">CREATING…</div></div>';
+    return '<div class="im-cell" data-seed="' + seed + '" data-try="0" style="--ar:' + RATIOS[s.aspect][0] + "/" + RATIOS[s.aspect][1] + '" onclick="PHR_IMG.zoom(this)"><div class="sh"></div><div class="aur"><b><i></i><i></i><i></i></b></div><div class="pc"><svg viewBox="0 0 74 74"><circle cx="37" cy="37" r="32" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="3"/><circle class="pr" cx="37" cy="37" r="32" fill="none" stroke="#e8c468" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 201"/></svg><span>0%</span></div><div class="st">PREPARING…</div></div>';
   }
 
   function html(src) {
@@ -118,39 +130,57 @@
     var g = card.querySelector(".im-grid"); g.className = "im-grid" + (cells.length > 1 ? " two" : "");
     var m = card.querySelector(".im-meta"); if (m) m.textContent = STYLES[st.s.style][0] + " · " + st.s.aspect + (st.s.hd ? " · HD" : "");
   }
-  var MODELS = ["flux", "turbo", ""];
+  /* reveal: scan line sweeps down over the aurora, the picture develops from coarse mosaic to sharp while the ring completes */
+  function reveal(cell, img, ver, setP, stEl, done) {
+    var lite = false; try { lite = D.body.classList.contains("lite") || (window.matchMedia && matchMedia("(prefers-reduced-motion:reduce)").matches) } catch (e) { }
+    var W = cell.clientWidth, H = cell.clientHeight; if (lite || !W || !H || !img.naturalWidth) { setP(100); return done() }
+    var sc = Math.min(1, 720 / Math.max(W, H)), cw = Math.round(W * sc), ch = Math.round(H * sc);
+    var cv = D.createElement("canvas"); cv.className = "rvc"; cv.width = cw; cv.height = ch; var cx = cv.getContext("2d");
+    var ln = D.createElement("div"); ln.className = "rvl"; cell.appendChild(cv); cell.appendChild(ln); cell.classList.add("rv");
+    var ir = img.naturalWidth / img.naturalHeight, cr = cw / ch, sw, sh, sx, sy;
+    if (ir > cr) { sh = img.naturalHeight; sw = sh * cr; sx = (img.naturalWidth - sw) / 2; sy = 0 } else { sw = img.naturalWidth; sh = sw / cr; sx = 0; sy = (img.naturalHeight - sh) / 2 }
+    var tmp = D.createElement("canvas"), tx = tmp.getContext("2d"), BL = [48, 32, 22, 14, 9, 6, 4, 2, 1], SL = window.PHR_IMG_SLOW || 1, T_SCAN = 1000 * SL, T_DEV = 1500 * SL, T0 = performance.now(), last = -1;
+    function draw(b) { if (b === last) return; last = b; if (b <= 1) { cx.imageSmoothingEnabled = true; cx.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch); return } var w = Math.max(2, Math.ceil(cw / b)), h = Math.max(2, Math.ceil(ch / b)); tmp.width = w; tmp.height = h; tx.imageSmoothingEnabled = true; tx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h); cx.imageSmoothingEnabled = false; cx.clearRect(0, 0, cw, ch); cx.drawImage(tmp, 0, 0, w, h, 0, 0, cw, ch) }
+    stEl.textContent = "SCANNING…"; draw(BL[0]);
+    function step(now) {
+      if (cell._ver !== ver) { cv.remove(); ln.remove(); return }
+      var t = now - T0, k = Math.min(1, t / T_SCAN), e = 1 - Math.pow(1 - k, 3), y = e * 100;
+      cv.style.clipPath = "inset(0 0 " + (100 - y) + "% 0)"; ln.style.top = "calc(" + y + "% - 1px)"; ln.style.opacity = k >= 1 ? 0 : 1;
+      var dv = Math.max(0, Math.min(1, (t - 450 * SL) / T_DEV)); draw(BL[Math.min(BL.length - 1, Math.floor(dv * BL.length))]);
+      if (t > 450 * SL) stEl.textContent = "DEVELOPING…";
+      setP(88 + 12 * Math.min(1, t / (T_SCAN + 450)));
+      if (t < T_SCAN + T_DEV) return requestAnimationFrame(step);
+      draw(1); setP(100); done(); setTimeout(function () { cv.remove(); ln.remove() }, 750)
+    }
+    requestAnimationFrame(step);
+  }
   function load(cell, id, seed, attempt) {
     var st = ST[id]; if (!st) return;
-    cell.classList.remove("ok", "bad"); cell.dataset.seed = seed; cell.querySelector(".st").textContent = attempt ? "RETRYING…" : "CREATING…";
-    var old = cell.querySelector("img"); if (old) old.remove();
+    cell.classList.remove("ok", "bad", "rv"); cell.dataset.seed = seed; var oc = cell.querySelector("canvas.rvc"); if (oc) oc.remove(); var ol = cell.querySelector(".rvl"); if (ol) ol.remove();
+    var old = cell.querySelector("img"); if (old) old.remove(); var og = cell.querySelector(".im-cf"); if (og) og.remove();
     cell.style.setProperty("--ar", RATIOS[st.s.aspect][0] + "/" + RATIOS[st.s.aspect][1]);
-    var img = new Image(); img.alt = st.s.prompt; img.decoding = "async"; img.crossOrigin = "anonymous";
-    var ver = (cell._ver = (cell._ver || 0) + 1);
-    img.onload = function () { if (cell._ver !== ver) return; cell.classList.add("ok"); cell.dataset.url = img.src };
-    img.onerror = function () {
-      if (cell._ver !== ver) return;
-      if (attempt < 2) { setTimeout(function () { if (cell._ver === ver) load(cell, id, seed, attempt + 1) }, 1800); return }
-      cell.classList.add("bad"); cell.querySelector(".st").textContent = "FAILED · TAP ↻ TO TRY AGAIN";
-    };
+    var ver = (cell._ver = (cell._ver || 0) + 1), stEl = cell.querySelector(".st");
+    stEl.textContent = attempt ? (attempt === 1 ? "RETRYING…" : "ONE MORE TRY…") : "PREPARING…";
+    var pcEl = cell.querySelector(".pc span"), prEl = cell.querySelector(".pr"), t0 = performance.now(), pv = 0;
+    function setP(v) { pv = v; if (pcEl) pcEl.textContent = Math.round(v) + "%"; if (prEl) prEl.setAttribute("stroke-dasharray", (v / 100 * 201) + " 201") }
+    var pt = setInterval(function () { if (cell._ver !== ver || cell.classList.contains("rv")) return clearInterval(pt); var t = (performance.now() - t0) / 1000; setP(Math.min(88, 88 * (1 - Math.exp(-t / 9)))); if (t > 6) stEl.textContent = "ADDING DETAIL…" }, 120); setP(0);
+    var img = new Image(); img.alt = st.s.prompt; img.decoding = "async";
+    img.onload = function () { if (cell._ver !== ver) return; clearInterval(pt); reveal(cell, img, ver, setP, stEl, function () { if (cell._ver !== ver) return; cell.classList.add("ok"); cell.dataset.url = img.src }) };
+    img.onerror = function () { fail("image could not be read", true) };
     cell.appendChild(img);
-    var key = (LSget("phr_img_key") || "").trim();
-    if (key) {
-      /* optional personal API key: unlocks the watermark-free endpoint; falls back to the free one if anything fails */
-      var full = fullP(st.s), r = dims(st.s);
-      fetch("https://gen.pollinations.ai/image/" + encodeURIComponent(full) + "?width=" + r[0] + "&height=" + r[1] + "&seed=" + seed + "&model=flux&nologo=true", { headers: { Authorization: "Bearer " + key } })
-        .then(function (res) { if (!res.ok) throw 0; return res.blob() })
-        .then(function (bl) { if (cell._ver === ver) img.src = URL.createObjectURL(bl) })
-        .catch(function () { if (cell._ver === ver) img.src = url(st.s, seed, MODELS[attempt] || "") });
-    } else if (attempt === 0 && !LSget("phr_img_nocf")) {
-      /* Cloudflare Workers AI (FLUX) through our own Worker; any failure falls back to the free Pollinations endpoint */
-      var base = (function () { try { return WORKER_BASE_URL } catch (e) { return "https://phraortes-api.esmaeilimatin20.workers.dev" } })();
-      var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort() }, 45000);
-      var why = function (m) { try { console.warn("[img] cloudflare failed:", m); localStorage.setItem("phr_img_cferr", String(m).slice(0, 160)) } catch (e) { } if (cell._ver === ver) { var tg = cell.querySelector(".im-cf") || cell.appendChild(D.createElement("div")); tg.className = "im-cf"; tg.style.cssText = "position:absolute;left:8px;bottom:8px;padding:3px 8px;border-radius:8px;background:rgba(0,0,0,.65);color:#ffb4a8;font:600 10px monospace;z-index:3;max-width:90%"; tg.textContent = "CF: " + String(m).slice(0, 70) } };
-      fetch(base + "/api/img", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: fullP(st.s), width: dims(st.s)[0], height: dims(st.s)[1], seed: seed }), signal: ctl.signal })
-        .then(function (res) { clearTimeout(tm); if (!res.ok) return res.text().then(function (t) { throw "HTTP " + res.status + " " + t.replace(/\s+/g, " ") }); return res.blob() })
-        .then(function (bl) { if (!bl.size || bl.type.indexOf("image") !== 0) throw "bad type " + bl.type + " " + bl.size; if (cell._ver === ver) img.src = URL.createObjectURL(bl) })
-        .catch(function (e) { clearTimeout(tm); why(e && e.message ? e.message : e); if (cell._ver === ver) img.src = url(st.s, seed, MODELS[0]) });
-    } else img.src = url(st.s, seed, MODELS[attempt] || "");
+    /* Cloudflare Workers AI through our own Worker — the only image source (no third-party fallback, no watermark) */
+    var base = (function () { try { return WORKER_BASE_URL } catch (e) { return "https://phraortes-api.esmaeilimatin20.workers.dev" } })();
+    var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort() }, 70000), dim = dims(st.s);
+    function fail(msg, retry, wait) {
+      clearTimeout(tm); clearInterval(pt); if (cell._ver !== ver) return;
+      try { console.warn("[img]", msg) } catch (e) { }
+      if (retry && attempt < 2) { stEl.textContent = wait ? "BUSY · WAITING…" : "RETRYING…"; setTimeout(function () { if (cell._ver === ver) load(cell, id, seed, attempt + 1) }, wait || 2000); return }
+      cell.classList.add("bad"); stEl.textContent = (/429/.test(msg) ? "TOO MANY REQUESTS · WAIT A MOMENT, THEN TAP ↻" : /501/.test(msg) ? "IMAGE SERVICE NOT ENABLED" : "FAILED · TAP ↻ TO TRY AGAIN");
+    }
+    fetch(base + "/api/img", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: fullP(st.s), width: dim[0], height: dim[1], seed: seed }), signal: ctl.signal })
+      .then(function (res) { if (!res.ok) { var e = "HTTP " + res.status; var err = new Error(e); err.code = res.status; throw err } return res.blob() })
+      .then(function (bl) { clearTimeout(tm); if (!bl.size || bl.type.indexOf("image") !== 0) throw new Error("bad type"); if (cell._ver === ver) img.src = URL.createObjectURL(bl) })
+      .catch(function (e) { var c = e && e.code; fail((e && e.message) || "network", c !== 501 && c !== 400, c === 429 ? 7000 : 0) });
   }
   function cardOf(el) { var c = root(el); return c ? { c: c, id: c.dataset.id, st: ST[c.dataset.id] } : null }
 

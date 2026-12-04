@@ -39,8 +39,8 @@
 <meta name="twitter:description" content="Phraortes is an AI study assistant that solves math, physics and chemistry step by step, with live graphs, 3D molecules, an equation balancer and working electric circuits. Persian and English.">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Phraortes","url":"https://novamind-official.github.io/","applicationCategory":"EducationalApplication","operatingSystem":"Any","description":"Phraortes is an AI study assistant that solves math, physics and chemistry step by step, with live graphs, 3D molecules, an equation balancer and working electric circuits. Persian and English.","inLanguage":["en","fa"],"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 <script src="gateway.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="lib/purify.min.js"></script>
+<script src="lib/marked.min.js"></script>
 <link rel="stylesheet" href="katex.min.css">
 <script src="katex.min.js"></script>
 <script src="mhchem.min.js"></script>
@@ -95,15 +95,26 @@
 <script src="model3d.js" defer></script>
 <script src="studio2.js" defer></script>
 <script src="agent2.js" defer></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="perf.js" defer></script>
+<script>
+/* heavy libraries load AFTER the app is interactive (never block first paint; matters on slow / filtered networks) */
+(function(){
+  var L=[["https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",function(){try{if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"}catch(e){}}],
+  ["https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"],
+  ["https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"],
+  ["https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"],
+  ["https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"],
+  ["https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"]];
+  var loaded={};
+  window.PHR_LIBS={need:function(i){return load(i)},all:function(){L.forEach(function(_,i){load(i)})}};
+  document.addEventListener("click",function(e){try{if(e.target&&e.target.closest&&e.target.closest("input[type=file],label[for]"))window.PHR_LIBS.all()}catch(x){}},true);
+  function load(i){if(loaded[i])return loaded[i];var d=L[i];return loaded[i]=new Promise(function(res){var s=document.createElement("script");s.src=d[0];s.async=true;s.onload=function(){try{d[1]&&d[1]()}catch(e){}res(true)};s.onerror=function(){loaded[i]=null;res(false)};document.head.appendChild(s)})}
+  function go(){var k=document.createElement("link");k.rel="stylesheet";k.href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css";document.head.appendChild(k);var i=0;(function nx(){if(i>=L.length)return;load(i++).then(function(){(window.requestIdleCallback||function(f){setTimeout(f,400)})(nx,{timeout:2500})})})()}
+  window.addEventListener("load",function(){setTimeout(go,1200)});
+})();
+</script>
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&family=Playfair+Display:ital,wght@1,700&family=Vazirmatn:wght@300;400;500;600;700&family=Inter+Tight:wght@500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&family=Playfair+Display:ital,wght@1,700&family=Vazirmatn:wght@300;400;500;600;700&family=Inter+Tight:wght@500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Vazirmatn:wght@400;600&display=swap"></noscript>
 <style>
 .sw-in{animation:swIn .38s cubic-bezier(.2,.7,.3,1) both}@keyframes swIn{from{opacity:0;filter:blur(5px);transform:translateY(3px)}to{opacity:1;filter:none;transform:none}}
 
@@ -2552,7 +2563,7 @@ body.light-theme #mm-scrim{background:rgba(60,45,10,.14)}
 <script id="phr-main" type="text/plain">
 'use strict';
 function safeEnc(s){return encodeURIComponent(s||"").replace(/'/g,"%27")}
-if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
 const OR_GATEWAY_URL="https://phraortes-api.esmaeilimatin20.workers.dev/api/chat"; // Cloudflare Worker proxies to OpenRouter; key lives server-side as AI_API_KEY
 const WORKER_BASE_URL="https://phraortes-api.esmaeilimatin20.workers.dev";
 const SEARCH_ENDPOINT=WORKER_BASE_URL+"/api/search";
@@ -3317,7 +3328,8 @@ async function generateCanvasWithAI(btn){
   }catch(e){showToast("Couldn't generate — please try again.","error")}
   finally{btn.disabled=false;btn.textContent=original}
 }
-function buildAndDownloadPDF(markdownText,filename){
+async function buildAndDownloadPDF(markdownText,filename){
+  if(!window.html2pdf&&window.PHR_LIBS){try{showToast("Preparing PDF…")}catch(e){}await PHR_LIBS.need(5)}
   if(!markdownText||!markdownText.trim()){showToast("Nothing to export.","error");return}
   const staging=document.createElement("div");
   staging.style.cssText="position:fixed;left:-9999px;top:0;width:700px;background:#fff;color:#111;padding:40px;font-family:'Space Grotesk','Vazirmatn',sans-serif;line-height:1.6";
@@ -5784,7 +5796,7 @@ function handleFiles(e){
 }
 async function extractPdfText(file){
   const buf=await file.arrayBuffer();
-  const pdf=await pdfjsLib.getDocument({data:buf}).promise;
+  await PHR_LIBS.need(0);const pdf=await pdfjsLib.getDocument({data:buf}).promise;
   let text="";
   const maxPages=Math.min(pdf.numPages,40);
   for(let p=1;p<=maxPages;p++){
@@ -5795,6 +5807,7 @@ async function extractPdfText(file){
   return text.trim().substring(0,20000);
 }
 async function extractSpreadsheetText(file){
+  await PHR_LIBS.need(4);
   const buf=await file.arrayBuffer();
   const wb=XLSX.read(buf,{type:"array"});
   let out="";
@@ -5851,7 +5864,7 @@ function renderChartSVG(data){
 }
 async function extractDocxText(file){
   const buf=await file.arrayBuffer();
-  const result=await mammoth.extractRawText({arrayBuffer:buf});
+  await PHR_LIBS.need(3);const result=await mammoth.extractRawText({arrayBuffer:buf});
   return (result.value||"").trim().substring(0,20000);
 }
 function renderPreviews(){const c=document.getElementById("input-preview-container");if(!attachedFiles.length){c.style.display="none";c.innerHTML="";return}c.style.display="flex";c.innerHTML="";attachedFiles.forEach(f=>{const el=document.createElement("div");el.className=f.type==="image"?"img-chip":"file-chip";el.id="chip-"+f.id;const statusLine=f.type==="doc"?(f.loading?"Reading...":`${(f.text||"").length.toLocaleString()} chars read`):f.size;el.innerHTML=f.type==="image"?`<img src="${f.dataURL}" class="input-preview-img" alt=""><button class="remove-preview" onclick="removeFile('${f.id}')"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg></button>`:`<span style="font-size:17px">${f.type==="doc"?(f.loading?"⏳":"📄"):"📎"}</span><div class="file-chip-info"><span class="file-name">${f.name}</span><span class="file-size">${statusLine}</span></div><button class="remove-preview" onclick="removeFile('${f.id}')"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg></button>`;c.appendChild(el)})}
@@ -8323,7 +8336,7 @@ function msgMenu(){
 const _lc=window.loadChat,_nc=window.newChat;
 window.loadChat=function(){const r=_lc.apply(this,arguments);setTimeout(()=>{chip();strip();msgMenu()},60);return r};
 window.newChat=function(){const r=_nc.apply(this,arguments);setTimeout(()=>{chip();strip()},80);return r};
-new MutationObserver(()=>{strip();msgMenu()}).observe(document.getElementById("chat-box"),{childList:true,subtree:true});
+{let _q=0;new MutationObserver(()=>{if(_q)return;_q=requestAnimationFrame(()=>{_q=0;strip();msgMenu()})}).observe(document.getElementById("chat-box"),{childList:true,subtree:true})};
 document.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();open("search")}});
 function tiles(){
   const m=$("#tools-menu");if(!m||m.dataset.v5)return;const l=[...m.querySelectorAll(".tool-group-label")].find(x=>x.textContent.trim().toLowerCase()==="assistant");const g=l&&l.nextElementSibling;if(!g)return;m.dataset.v5=1;
