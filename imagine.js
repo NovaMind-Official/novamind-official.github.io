@@ -169,6 +169,23 @@
     }
     requestAnimationFrame(step);
   }
+/* Persistent image cache (IndexedDB): a picture that was already made is shown again instantly and never regenerated */
+  var IDBH = null, IDBW = [];
+  function idb(cb) {
+    if (IDBH) return cb(IDBH); if (IDBH === false) return cb(null); IDBW.push(cb); if (IDBW.length > 1) return;
+    function flush(v) { IDBH = v || false; var q = IDBW; IDBW = []; q.forEach(function (f) { f(v) }) }
+    try { var rq = indexedDB.open("phr_img", 1); rq.onupgradeneeded = function () { rq.result.createObjectStore("i") }; rq.onsuccess = function () { flush(rq.result) }; rq.onerror = function () { flush(null) }; rq.onblocked = function () { flush(null) } } catch (e) { flush(null) }
+  }
+  function ckey(s, dim, seed) { var t = fullP(s) + "|" + dim[0] + "x" + dim[1] + "|" + seed, h1 = 2166136261, h2 = 5381, i; for (i = 0; i < t.length; i++) { h1 ^= t.charCodeAt(i); h1 = Math.imul(h1, 16777619); h2 = (Math.imul(h2, 33) ^ t.charCodeAt(i)) | 0 } return "i" + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + t.length }
+  function cget(k, cb) { idb(function (db) { if (!db) return cb(null); try { var r = db.transaction("i").objectStore("i").get(k); r.onsuccess = function () { cb(r.result && r.result.b || null) }; r.onerror = function () { cb(null) } } catch (e) { cb(null) } }) }
+  function cput(k, bl) {
+    idb(function (db) {
+      if (!db) return; try {
+        var tx = db.transaction("i", "readwrite"), st = tx.objectStore("i"); st.put({ t: Date.now(), b: bl }, k);
+        var all = []; st.openCursor().onsuccess = function (e) { var c = e.target.result; if (c) { all.push([c.key, c.value && c.value.t || 0]); c.continue() } else if (all.length > 70) { all.sort(function (a, b) { return a[1] - b[1] }); all.slice(0, all.length - 60).forEach(function (a) { st.delete(a[0]) }) } }
+      } catch (e) { }
+    });
+  }
   function load(cell, id, seed, attempt) {
     var st = ST[id]; if (!st) return;
     cell.classList.remove("ok", "bad", "rv"); cell.dataset.seed = seed; var oc = cell.querySelector("canvas.rvc"); if (oc) oc.remove(); var ol = cell.querySelector(".rvl"); if (ol) ol.remove();
@@ -180,7 +197,7 @@
     function setP(v) { pv = v; if (pcEl) pcEl.textContent = Math.round(v) + "%"; if (prEl) prEl.setAttribute("stroke-dasharray", (v / 100 * 201) + " 201") }
     var pt = setInterval(function () { if (cell._ver !== ver || cell.classList.contains("rv")) return clearInterval(pt); var t = (performance.now() - t0) / 1000; setP(Math.min(88, 88 * (1 - Math.exp(-t / 9)))); if (t > 6) stEl.textContent = "ADDING DETAIL…" }, 120); setP(0);
     var img = new Image(); img.alt = st.s.prompt; img.decoding = "async";
-    img.onload = function () { if (cell._ver !== ver) return; clearInterval(pt); reveal(cell, img, ver, setP, stEl, function () { if (cell._ver !== ver) return; cell.classList.add("ok"); cell.dataset.url = img.src }) };
+    img.onload = function () { if (cell._ver !== ver) return; clearInterval(pt); if (cell._cached) { cell._cached = false; cell.classList.add("ok"); cell.dataset.url = img.src; return } reveal(cell, img, ver, setP, stEl, function () { if (cell._ver !== ver) return; cell.classList.add("ok"); cell.dataset.url = img.src }) };
     img.onerror = function () { fail("image could not be read", true) };
     cell.appendChild(img);
     /* Cloudflare Workers AI through our own Worker — the only image source (no third-party fallback, no watermark) */
@@ -192,10 +209,15 @@
       if (retry && attempt < 2) { stEl.textContent = wait ? "BUSY · WAITING…" : "RETRYING…"; setTimeout(function () { if (cell._ver === ver) load(cell, id, seed, attempt + 1) }, wait || 2000); return }
       cell.classList.add("bad"); stEl.textContent = (/429/.test(msg) ? "TOO MANY REQUESTS · WAIT A MOMENT, THEN TAP ↻" : /501/.test(msg) ? "IMAGE SERVICE NOT ENABLED" : "FAILED · TAP ↻ TO TRY AGAIN");
     }
-    fetch(base + "/api/img", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: fullP(st.s), width: dim[0], height: dim[1], seed: seed, quality: QN[st.s.q | 0].toLowerCase() }), signal: ctl.signal })
+    var ck = ckey(st.s, dim, seed);
+    cget(ck, function (hit) {
+      if (cell._ver !== ver) return;
+      if (hit) { clearTimeout(tm); clearInterval(pt); cell._cached = true; img.src = URL.createObjectURL(hit); return }
+      fetch(base + "/api/img", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: fullP(st.s), width: dim[0], height: dim[1], seed: seed, quality: QN[st.s.q | 0].toLowerCase() }), signal: ctl.signal })
       .then(function (res) { if (!res.ok) { var e = "HTTP " + res.status; var err = new Error(e); err.code = res.status; throw err } return res.blob() })
-      .then(function (bl) { clearTimeout(tm); if (!bl.size || bl.type.indexOf("image") !== 0) throw new Error("bad type"); if (cell._ver === ver) img.src = URL.createObjectURL(bl) })
+      .then(function (bl) { clearTimeout(tm); if (!bl.size || bl.type.indexOf("image") !== 0) throw new Error("bad type"); if (cell._ver === ver) { cput(ck, bl); img.src = URL.createObjectURL(bl) } })
       .catch(function (e) { var c = e && e.code; fail((e && e.message) || "network", c !== 501 && c !== 400, c === 429 ? 7000 : 0) });
+    });
   }
   function cardOf(el) { var c = root(el); return c ? { c: c, id: c.dataset.id, st: ST[c.dataset.id] } : null }
 

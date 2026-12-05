@@ -4969,7 +4969,7 @@ async function fetchAI(messages,useVision,isCodeQuery,opts){
   // and HARD_CAP_MS is an absolute ceiling regardless of keep-alive trickle. A timeout throws an ordinary
   // Error (not AbortError), so it flows into the SAME retry-next-candidate / retry-next-pass logic as a real
   // network error — only an actual tap on Stop produces the AbortError that skips retries.
-  const RESP_TIMEOUT_MS=40000,STALL_TIMEOUT_MS=25000,HARD_CAP_MS=90000;
+  const RESP_TIMEOUT_MS=40000,STALL_TIMEOUT_MS=25000,HARD_CAP_MS=isCodeQuery?240000:90000; // long multi-file projects need minutes
 
   // One HTTP attempt. Resolves to an assistant message ({content,tool_calls?}) or throws.
   const requestOnce=async(orM,stream)=>{
@@ -5055,7 +5055,18 @@ async function fetchAI(messages,useVision,isCodeQuery,opts){
         }
         if(msg.content==null||!String(msg.content).trim())throw new Error("empty response");
         if(phrEchoesQuery(msg.content))throw new Error("model echoed its search query as the answer");
-        return msg.content;
+        // A reply cut off inside a code fence (long projects hit the model's output cap): ask the model to carry on
+        // from the exact cut point, up to 4 times, so the files/studio block always arrives complete and closed.
+        let _out=msg.content;
+        if(!useVision&&(opts._cont||0)<4&&(_out.match(/```/g)||[]).length%2===1){
+          try{
+            const _m2=[...messages,{role:"assistant",content:_out},{role:"user",content:"Your previous reply was cut off. Continue EXACTLY from the last character, mid-line if needed. Output ONLY the remaining text (no repetition, no apology, no new code fence opening) and finish the project, then close the code block with ``` ."}];
+            const _base=_out;
+            const _rest=await fetchAI(_m2,false,isCodeQuery,{onDelta:opts.onDelta?(t=>opts.onDelta(_base+t)):undefined,_cont:(opts._cont||0)+1});
+            _out=_base+String(_rest||"").replace(/^```[a-z]*\n/,"");
+          }catch(_e){}
+        }
+        return _out;
       }catch(e){
         if(e.message==="phraortes_free_limit_reached")throw e; // real server signal — never retried or swallowed
         if(e.name==="AbortError")throw e; // user hit Stop — don't retry, don't treat as a real error
