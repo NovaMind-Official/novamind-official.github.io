@@ -202,21 +202,21 @@
     cell.appendChild(img);
     /* Cloudflare Workers AI through our own Worker — the only image source (no third-party fallback, no watermark) */
     var base = (function () { try { return WORKER_BASE_URL } catch (e) { return "https://phraortes-api.esmaeilimatin20.workers.dev" } })();
-    var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort() }, (st.s.q | 0) === 2 ? 120000 : 80000), dim = dims(st.s);
+    var qEff = Math.max(0, (st.s.q | 0) - attempt), s2 = attempt ? Object.assign({}, st.s, { q: qEff }) : st.s, ctl = new AbortController(), tm = setTimeout(function () { ctl.abort() }, qEff === 2 ? 120000 : 80000), dim = dims(s2), dim0 = dims(st.s);
     function fail(msg, retry, wait) {
       clearTimeout(tm); clearInterval(pt); if (cell._ver !== ver) return;
       try { console.warn("[img]", msg) } catch (e) { }
       if (retry && attempt < 2) { stEl.textContent = wait ? "BUSY · WAITING…" : "RETRYING…"; setTimeout(function () { if (cell._ver === ver) load(cell, id, seed, attempt + 1) }, wait || 2000); return }
-      cell.classList.add("bad"); stEl.textContent = (/429/.test(msg) ? "TOO MANY REQUESTS · WAIT A MOMENT, THEN TAP ↻" : /501/.test(msg) ? "IMAGE SERVICE NOT ENABLED" : "FAILED · TAP ↻ TO TRY AGAIN");
+      cell.classList.add("bad"); stEl.textContent = (/429/.test(msg) ? "TOO MANY REQUESTS · WAIT A MOMENT, THEN TAP ↻" : /501/.test(msg) ? "IMAGE SERVICE NOT ENABLED" : "FAILED · TAP ↻ TO TRY AGAIN" + (msg ? " (" + String(msg).slice(0, 90) + ")" : ""));
     }
-    var ck = ckey(st.s, dim, seed);
+    var ck = ckey(st.s, dim0, seed);
     cget(ck, function (hit) {
       if (cell._ver !== ver) return;
       if (hit) { clearTimeout(tm); clearInterval(pt); cell._cached = true; img.src = URL.createObjectURL(hit); return }
-      fetch(base + "/api/img", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: fullP(st.s), width: dim[0], height: dim[1], seed: seed, quality: QN[st.s.q | 0].toLowerCase() }), signal: ctl.signal })
-      .then(function (res) { if (!res.ok) { var e = "HTTP " + res.status; var err = new Error(e); err.code = res.status; throw err } return res.blob() })
+      fetch(base + "/api/img", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: fullP(s2), width: dim[0], height: dim[1], seed: seed, quality: QN[qEff].toLowerCase() }), signal: ctl.signal })
+      .then(function (res) { if (!res.ok) { return res.text().then(function (tx) { var d = ""; try { d = JSON.parse(tx).detail || "" } catch (x) { } var err = new Error("HTTP " + res.status); err.code = res.status; err.detail = d; throw err }) } return res.blob() })
       .then(function (bl) { clearTimeout(tm); if (!bl.size || bl.type.indexOf("image") !== 0) throw new Error("bad type"); if (cell._ver === ver) { cput(ck, bl); img.src = URL.createObjectURL(bl) } })
-      .catch(function (e) { var c = e && e.code; fail((e && e.message) || "network", c !== 501 && c !== 400, c === 429 ? 7000 : 0) });
+      .catch(function (e) { var c = e && e.code; fail(((e && e.message) || "network") + (e && e.detail ? " · " + e.detail : ""), c !== 501 && c !== 400, c === 429 ? 7000 : 0) });
     });
   }
   function cardOf(el) { var c = root(el); return c ? { c: c, id: c.dataset.id, st: ST[c.dataset.id] } : null }
