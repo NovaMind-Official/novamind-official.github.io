@@ -28,7 +28,7 @@
   var ST = {}, uid = 0;
   /* Output formats: label, ratio key, export pixels (exact size delivered on Save) */
   var PRESETS = [["ig_post", "IG Post", "4:5", 1080, 1350], ["ig_sq", "IG Square", "1:1", 1080, 1080], ["ig_story", "Story · Reel", "9:16", 1080, 1920], ["yt", "YouTube", "16:9", 1920, 1080], ["pin", "Pinterest", "2:3", 1000, 1500], ["x", "X Header", "3:1", 1500, 500], ["wall", "Phone Wallpaper", "9:16", 1290, 2796], ["w4k", "4K Wallpaper", "16:9", 3840, 2160], ["a4", "Poster A4", "2:3", 2480, 3508]];
-  var QN = ["Standard", "HD", "Ultra"], QL = [1152, 1536, 2048], MAXPX = 16000000;
+  var ENGINES = [["auto", "Auto"], ["phoenix", "Phoenix · quality"], ["lucid", "Lucid · photoreal"], ["flux", "FLUX · fast"]], QN = ["Standard", "HD", "Ultra"], QL = [1152, 1536, 2048], MAXPX = 16000000;
   function AR(s) { if (s.cw && s.ch) return [s.cw, s.ch]; return RATIOS[s.aspect] || RATIOS["1:1"] }
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] }) }
@@ -101,7 +101,7 @@
     var p = String(j.prompt).trim().slice(0, 900);
     var seed = isFinite(+j.seed) && +j.seed > 0 ? +j.seed : hash(p);
     var mo = String(j.mood || "none").toLowerCase(); if (!MOODS[mo]) mo = "none";
-    return { prompt: p, style: st, aspect: ar, seed: seed, mood: mo, q: q, out: out, cw: cw, ch: ch, ex: "auto" };
+    return { prompt: p, style: st, aspect: ar, seed: seed, mood: mo, q: q, out: out, cw: cw, ch: ch, ex: "auto", engine: /^(phoenix|lucid|flux)$/.test(String(j.engine || "").toLowerCase()) ? String(j.engine).toLowerCase() : "auto" };
   }
   function dims(s) {
     var r = AR(s), q = s.q | 0, L = QL[q] || 1152, w = r[0], h = r[1], k = w / h; k = Math.max(1 / 3, Math.min(3, k));
@@ -121,18 +121,22 @@
     return '<div class="im-cell" data-seed="' + seed + '" data-try="0" style="--ar:' + AR(s)[0] + "/" + AR(s)[1] + '" onclick="PHR_IMG.zoom(this)"><div class="sh"></div><div class="aur"><b><i></i><i></i><i></i></b></div><div class="pc"><svg viewBox="0 0 74 74"><circle cx="37" cy="37" r="32" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="3"/><circle class="pr" cx="37" cy="37" r="32" fill="none" stroke="#e8c468" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 201"/></svg><span>0%</span></div><div class="st">PREPARING…</div></div>';
   }
 
+  function skey(src) { var t = String(src || ""), h1 = 2166136261, h2 = 5381, i; for (i = 0; i < t.length; i++) { h1 ^= t.charCodeAt(i); h1 = Math.imul(h1, 16777619); h2 = (Math.imul(h2, 33) ^ t.charCodeAt(i)) | 0 } return "phr_im_" + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + t.length }
+  function saved(k) { try { return JSON.parse(localStorage.getItem(k) || "null") } catch (e) { return null } }
+  function persist(id) { var st = ST[id]; if (!st || !st.k) return; try { localStorage.setItem(st.k, JSON.stringify({ s: st.s, seeds: st.seeds })) } catch (e) { } }
   function html(src) {
     css();
     var j = parse(src);
     if (!j) return '<div class="im-card"><div class="im-top"><span>✦ IMAGE</span><em>composing prompt…</em></div><div class="im-grid"><div class="im-cell" style="--ar:1"><div class="sh"></div><div class="st">WRITING THE PROMPT…</div></div></div><div style="height:12px"></div></div>';
-    var s = norm(j), id = "im" + (++uid) + "_" + Date.now().toString(36);
-    ST[id] = { s: s, seeds: [s.seed], n: 1 };
+    var sk = skey(src), sv = saved(sk), s = sv && sv.s && sv.s.prompt ? sv.s : norm(j), id = "im" + (++uid) + "_" + Date.now().toString(36);
+    ST[id] = { s: s, seeds: sv && sv.seeds && sv.seeds.length ? sv.seeds.slice(0, 4) : [s.seed], n: 1, k: sk };
     setTimeout(function () { paintAll(id) }, 30);
-    return '<div class="im-card" id="' + id + '" data-id="' + id + '"><div class="im-top"><span>✦ IMAGE</span><em class="im-meta">' + esc(STYLES[s.style][0]) + " · " + (s.out ? s.out[0] + "×" + s.out[1] : s.aspect) + '</em></div><div class="im-grid" id="' + id + '-g">' + cellHTML(id, s.seed, s) + "</div>" +
+    return '<div class="im-card" id="' + id + '" data-id="' + id + '"><div class="im-top"><span>✦ IMAGE</span><em class="im-meta">' + esc(STYLES[s.style][0]) + " · " + (s.out ? s.out[0] + "×" + s.out[1] : s.aspect) + '</em></div><div class="im-grid" id="' + id + '-g">' + ST[id].seeds.map(function (sd) { return cellHTML(id, sd, s) }).join("") + "</div>" +
       '<div class="im-chips">' + chips(Object.keys(STYLES).map(function (k) { return [k, STYLES[k][0]] }), s.style, "style") + "</div>" +
       '<div class="im-chips">' + PRESETS.map(function (q) { return '<button type="button" class="' + (s.out && s.out[0] === q[3] && s.out[1] === q[4] ? "on" : "") + '" data-p="' + q[0] + '" onclick="PHR_IMG.fmt(this)">' + esc(q[1]) + "</button>" }).join("") + "</div>" +
       '<div class="im-chips">' + chips(Object.keys(RATIOS).map(function (k) { return [k, k] }), s.cw ? "" : s.aspect, "aspect") + '<span class="im-cu"><input type="number" inputmode="numeric" min="256" max="8192" placeholder="W" data-c="w" value="' + (s.out ? s.out[0] : "") + '"><b>×</b><input type="number" inputmode="numeric" min="256" max="8192" placeholder="H" data-c="h" value="' + (s.out ? s.out[1] : "") + '"><button type="button" onclick="PHR_IMG.custom(this)">Set</button></span></div>' +
       '<div class="im-chips">' + chips(Object.keys(MOODS).map(function (k) { return [k, MOODS[k][0]] }), s.mood, "mood") + '<button type="button" data-k="hd" class="' + (s.q ? "on" : "") + '" onclick="PHR_IMG.hd(this)">' + QN[s.q | 0].toUpperCase() + '</button></div>' +
+      '<div class="im-chips"><em style="flex:none;align-self:center;font:600 11px ui-monospace,monospace;color:#9a8a5c;font-style:normal">Engine</em>' + chips(ENGINES, s.engine || "auto", "engine") + "</div>" +
       '<div class="im-chips im-ex"><em>Save as</em>' + [["auto", "Selected size"], ["orig", "Original"], ["x2", "×2"], ["4k", "4K"]].map(function (q) { return '<button type="button" data-ex="' + q[0] + '" class="' + (s.ex === q[0] ? "on" : "") + '" onclick="PHR_IMG.ex(this)">' + q[1] + "</button>" }).join("") + "</div>" +
       '<div class="im-acts"><button type="button" onclick="PHR_IMG.more(this)">↻ Variation</button><button type="button" onclick="PHR_IMG.edit(this)">✎ Edit</button><button type="button" onclick="PHR_IMG.improve(this)">✦ Improve</button><button type="button" onclick="PHR_IMG.save(this)">⇩ Save</button><button type="button" onclick="PHR_IMG.share(this)">⤴ Share</button><button type="button" onclick="PHR_IMG.copy(this)">⧉ Prompt</button></div>' +
       '<div class="im-edit" id="' + id + '-e"><textarea dir="auto" spellcheck="false">' + esc(s.prompt) + '</textarea><button type="button" onclick="PHR_IMG.apply(this)">Generate again</button> <button type="button" onclick="PHR_IMG.apply(this,1)" style="background:transparent;color:#E8C468;border:1px solid rgba(232,196,104,.5)">Tweak · keep look</button></div></div>';
@@ -176,7 +180,7 @@
     function flush(v) { IDBH = v || false; var q = IDBW; IDBW = []; q.forEach(function (f) { f(v) }) }
     try { var rq = indexedDB.open("phr_img", 1); rq.onupgradeneeded = function () { rq.result.createObjectStore("i") }; rq.onsuccess = function () { flush(rq.result) }; rq.onerror = function () { flush(null) }; rq.onblocked = function () { flush(null) } } catch (e) { flush(null) }
   }
-  function ckey(s, dim, seed) { var t = fullP(s) + "|" + dim[0] + "x" + dim[1] + "|" + seed, h1 = 2166136261, h2 = 5381, i; for (i = 0; i < t.length; i++) { h1 ^= t.charCodeAt(i); h1 = Math.imul(h1, 16777619); h2 = (Math.imul(h2, 33) ^ t.charCodeAt(i)) | 0 } return "i" + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + t.length }
+  function ckey(s, dim, seed) { var t = fullP(s) + "|" + (s.engine || "auto") + "|" + dim[0] + "x" + dim[1] + "|" + seed, h1 = 2166136261, h2 = 5381, i; for (i = 0; i < t.length; i++) { h1 ^= t.charCodeAt(i); h1 = Math.imul(h1, 16777619); h2 = (Math.imul(h2, 33) ^ t.charCodeAt(i)) | 0 } return "i" + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + t.length }
   function cget(k, cb) { idb(function (db) { if (!db) return cb(null); try { var r = db.transaction("i").objectStore("i").get(k); r.onsuccess = function () { cb(r.result && r.result.b || null) }; r.onerror = function () { cb(null) } } catch (e) { cb(null) } }) }
   function cput(k, bl) {
     idb(function (db) {
@@ -187,7 +191,7 @@
     });
   }
   function load(cell, id, seed, attempt) {
-    var st = ST[id]; if (!st) return;
+    var st = ST[id]; if (!st) return; persist(id);
     cell.classList.remove("ok", "bad", "rv"); cell.dataset.seed = seed; var oc = cell.querySelector("canvas.rvc"); if (oc) oc.remove(); var ol = cell.querySelector(".rvl"); if (ol) ol.remove();
     var old = cell.querySelector("img"); if (old) old.remove(); var og = cell.querySelector(".im-cf"); if (og) og.remove();
     cell.style.setProperty("--ar", AR(st.s)[0] + "/" + AR(st.s)[1]);
@@ -214,7 +218,7 @@
     cget(ck, function (hit) {
       if (cell._ver !== ver) return;
       if (hit) { clearTimeout(tm); clearInterval(pt); cell._cached = true; img.src = URL.createObjectURL(hit); return }
-      fetch(base + "/api/img", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: fullP(s2), width: dim[0], height: dim[1], seed: seed, quality: QN[qEff].toLowerCase() }), signal: ctl.signal })
+      fetch(base + "/api/img", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: fullP(s2), width: dim[0], height: dim[1], seed: seed, quality: QN[qEff].toLowerCase(), engine: st.s.engine || "auto" }), signal: ctl.signal })
       .then(function (res) { if (!res.ok) { return res.text().then(function (tx) { var d = ""; try { d = JSON.parse(tx).detail || "" } catch (x) { } var err = new Error("HTTP " + res.status); err.code = res.status; err.detail = d; throw err }) } return res.blob() })
       .then(function (bl) { clearTimeout(tm); if (!bl.size || bl.type.indexOf("image") !== 0) throw new Error("bad type"); if (cell._ver === ver) { cput(ck, bl); img.src = URL.createObjectURL(bl) } })
       .catch(function (e) { var c = e && e.code; fail(((e && e.message) || "network") + (e && e.detail ? " · " + e.detail : ""), c !== 501 && c !== 400, c === 429 ? 7000 : 0) });
@@ -255,7 +259,49 @@
   }
   function fname(s, w, h, blob) { return "phraortes-" + w + "x" + h + (blob && blob.type === "image/jpeg" ? ".jpg" : ".png") }
 
+
+  /* ===== Image Studio (opened from the Tools menu): pick engine, style, size, quality, then the prompt ===== */
+  var SS = { engine: "auto", style: "auto", fmt: "ig_post", q: 1, mood: "none", w: "", h: "" };
+  function studioCSS() {
+    if (D.getElementById("ims-css")) return; var st = D.createElement("style"); st.id = "ims-css";
+    st.textContent = "#ims{position:fixed;inset:0;z-index:100000;display:flex;align-items:flex-end;justify-content:center;background:rgba(4,3,2,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:imsF .2s ease}@keyframes imsF{from{opacity:0}}#ims .sh{width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;background:linear-gradient(180deg,#17130c,#0c0a07);border:1px solid rgba(232,196,104,.25);border-bottom:0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));color:#f3e9cc;animation:imsU .32s cubic-bezier(.22,.9,.3,1)}@keyframes imsU{from{transform:translateY(40px);opacity:0}}#ims h3{margin:0 0 2px;font:700 18px system-ui;letter-spacing:.01em}#ims .sub{font:12px system-ui;color:#9a8a5c;margin-bottom:12px}#ims .x{position:absolute;right:14px;top:12px;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:#fff;font-size:16px}#ims .lb{margin:12px 0 6px;font:600 10.5px ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;color:#9a8a5c}#ims .row{display:flex;gap:7px;flex-wrap:wrap}#ims .row button{border:1px solid rgba(232,196,104,.28);background:rgba(232,196,104,.07);color:#e8d9a8;border-radius:99px;padding:7px 12px;font:600 12.5px system-ui;-webkit-tap-highlight-color:transparent}#ims .row button.on{background:#E8C468;color:#1a1306;border-color:#E8C468}#ims .eng button{flex:1 1 45%;border-radius:14px;text-align:left;padding:9px 11px}#ims .eng small{display:block;font:400 10.5px system-ui;opacity:.75;margin-top:2px}#ims textarea{width:100%;box-sizing:border-box;min-height:92px;border-radius:14px;border:1px solid rgba(232,196,104,.3);background:rgba(0,0,0,.4);color:#fff;padding:11px 12px;font:15px/1.5 system-ui;resize:vertical}#ims .cu{display:flex;align-items:center;gap:6px;margin-top:8px}#ims .cu input{width:84px;box-sizing:border-box;border-radius:10px;border:1px solid rgba(232,196,104,.3);background:rgba(0,0,0,.4);color:#fff;padding:7px 9px;font:13px ui-monospace,monospace}#ims .go{margin-top:14px;width:100%;height:50px;border:0;border-radius:16px;background:linear-gradient(180deg,#f0d27a,#c99a2e);color:#1a1306;font:800 15px system-ui;letter-spacing:.02em;box-shadow:0 8px 24px rgba(201,154,46,.32)}#ims .hint{margin-top:8px;font:11.5px system-ui;color:#8c8266;text-align:center}";
+    D.head.appendChild(st);
+  }
+  function studioHTML() {
+    var P = function (a, cur, k) { return a.map(function (x) { return '<button type="button" data-k="' + k + '" data-v="' + esc(x[0]) + '" class="' + (String(x[0]) === String(cur) ? "on" : "") + '">' + esc(x[1]) + "</button>" }).join("") };
+    var eng = [["auto", "Auto", "Best available, falls back automatically"], ["phoenix", "Phoenix", "Highest quality, best prompt following"], ["lucid", "Lucid Origin", "Photorealistic, natural look"], ["flux", "FLUX Schnell", "Fastest, uses the least quota"]];
+    return '<div class="sh"><button class="x" data-a="close">✕</button><h3>✦ Image Studio</h3><div class="sub">Choose the engine and settings, then describe the picture.</div>' +
+      '<div class="lb">Engine</div><div class="row eng">' + eng.map(function (e) { return '<button type="button" data-k="engine" data-v="' + e[0] + '" class="' + (SS.engine === e[0] ? "on" : "") + '">' + e[1] + "<small>" + e[2] + "</small></button>" }).join("") + "</div>" +
+      '<div class="lb">Style</div><div class="row">' + P(Object.keys(STYLES).map(function (k) { return [k, STYLES[k][0]] }), SS.style, "style") + "</div>" +
+      '<div class="lb">Format</div><div class="row">' + P(PRESETS.map(function (q) { return [q[0], q[1] + " " + q[3] + "×" + q[4]] }).concat([["custom", "Custom"]]), SS.fmt, "fmt") + '</div><div class="cu" ' + (SS.fmt === "custom" ? "" : 'hidden') + '><input type="number" inputmode="numeric" placeholder="Width" data-i="w" value="' + esc(SS.w) + '"><b>×</b><input type="number" inputmode="numeric" placeholder="Height" data-i="h" value="' + esc(SS.h) + '"></div>' +
+      '<div class="lb">Quality</div><div class="row">' + P([[0, "Standard"], [1, "HD"], [2, "Ultra"]], SS.q, "q") + "</div>" +
+      '<div class="lb">Mood</div><div class="row">' + P(Object.keys(MOODS).map(function (k) { return [k, MOODS[k][0]] }), SS.mood, "mood") + "</div>" +
+      '<div class="lb">Prompt</div><textarea dir="auto" placeholder="Describe the image… (any language)"></textarea>' +
+      '<button type="button" class="go" data-a="go">✦ Create image</button><div class="hint">Higher quality and bigger sizes use more of the daily image quota. Pictures you already made are saved and never regenerated.</div></div>';
+  }
+  function openStudio() {
+    css(); studioCSS(); var old = D.getElementById("ims"); if (old) old.remove();
+    var el = D.createElement("div"); el.id = "ims"; el.innerHTML = studioHTML(); D.body.appendChild(el);
+    var ta = el.querySelector("textarea");
+    el.addEventListener("click", function (e) {
+      if (e.target === el) { el.remove(); return }
+      var b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.a === "close") { el.remove(); return }
+      if (b.dataset.k) { SS[b.dataset.k] = b.dataset.k === "q" ? +b.dataset.v : b.dataset.v; [].forEach.call(b.parentNode.querySelectorAll("button"), function (x) { x.classList.toggle("on", x === b) }); if (b.dataset.k === "fmt") { var cu = el.querySelector(".cu"); if (cu) cu.hidden = SS.fmt !== "custom" } return }
+      if (b.dataset.a === "go") {
+        var txt = ta.value.trim(); if (!txt) { ta.focus(); return }
+        var wi = el.querySelector('[data-i="w"]'), hi = el.querySelector('[data-i="h"]'); SS.w = wi ? wi.value : SS.w; SS.h = hi ? hi.value : SS.h;
+        var spec = { prompt: txt, style: SS.style, quality: QN[SS.q].toLowerCase(), mood: SS.mood, engine: SS.engine };
+        if (SS.fmt === "custom") { var cw = Math.round(+SS.w), ch = Math.round(+SS.h); if (!(cw >= 256 && ch >= 256)) { toast("Enter width and height (256–8192)"); return } spec.size = cw + "x" + ch }
+        else PRESETS.some(function (q) { if (q[0] === SS.fmt) { spec.size = q[3] + "x" + q[4]; return true } });
+        W.__phrImgSpec = spec; el.remove();
+        var inp = D.getElementById("ui");
+        if (inp && typeof W.send === "function") { inp.value = "/imagine " + txt; try { inp.dispatchEvent(new Event("input", { bubbles: true })) } catch (x) { } W.send() }
+      }
+    });
+  }
   var API = {
+    openStudio: openStudio,
     html: html,
     pick: function (b) {
       var o = cardOf(b); if (!o || !o.st) return; var k = b.dataset.k, v = b.dataset.v;
@@ -306,6 +352,7 @@
     },
     /* /imagine <text>: no AI round trip */
     direct: function (aiId, chat, dispHtml, txt, idx) {
+      if (W.__phrImgSpec) { var sp0 = W.__phrImgSpec; W.__phrImgSpec = null; var f0 = "```imagine\n" + JSON.stringify(sp0) + "\n```"; try { finishTurn(aiId, renderMD(f0), f0, chat, dispHtml, txt, idx) } catch (e) { } return }
       var raw = String(txt || "").replace(/^\/imagine\s*/i, "").trim() || "a futuristic city at dusk, glowing neon, cinematic";
       function go(spec) {
         var fence = "```imagine\n" + JSON.stringify(spec) + "\n```";

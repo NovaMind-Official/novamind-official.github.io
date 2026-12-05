@@ -60,6 +60,7 @@
       var st = t.getAttribute("style") || "", mm = /--tile-color:\s*([^;]+)/.exec(st), ic = t.querySelector(".tt-ic");
       out.push({ n: n, s: ((t.querySelector(".tt-s") || {}).textContent || "").trim(), g: g, c: mm ? mm[1].trim() : "#E8C468", i: ic ? ic.innerHTML : "", el: t });
     });
+    if (!seen["Image Studio"]) out.unshift({ n: "Image Studio", s: "Engine · size · quality · prompt", g: "Create", c: "#E8C468", i: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/><path d="M17.5 3.5v3M16 5h3" stroke-width="1.6"/></svg>', el: { click: function () { if (W.PHR_IMG && W.PHR_IMG.openStudio) W.PHR_IMG.openStudio() } } });
     return out;
   }
   function card(t, small) {

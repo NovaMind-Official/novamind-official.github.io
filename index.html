@@ -4789,6 +4789,7 @@ async function send(){
     if(window.PHR_IMG&&PHR_IMG.direct&&!useVision&&_imgNoun.test(txt)&&/(can't|cannot|can not|unable to|won't|not able to|I'm sorry|متاسفم|نمی‌توانم|نمیتوانم).{0,80}(image|photo|picture|photograph|عکس|تصویر)|AI-generated.{0,200}(photograph|photo)/is.test(full)){
       cancelStreamPaint();PHR_IMG.direct("a-"+idx,chat,dispHtml,txt,idx);return;
     }
+    if(isCodeQuery&&!useVision&&/```/.test(full))full=phrMergeLooseFiles(full);
     // Code build announced but not delivered ("I'll build it in stages…"): demand the full project in one reply.
     if(isCodeQuery&&!useVision&&/(بساز|درست کن|بنویس|build|create|make|write|develop)/i.test(txt)&&(full.match(/```/g)||[]).length<2&&full.length<1800){
       try{
@@ -4949,6 +4950,41 @@ async function readSSE(resp,onDelta,onProgress,onReason){
   }
   buf+="\n";feed();
   return {content:phrClean(content),raw:content,tool_calls:tcs.filter(Boolean),error:err,pseudo:pseudo};
+}
+
+/* Models sometimes split a project: extra ```files blocks or loose ```css / ```js blocks labelled with a file name. Merge them into the first files block. */
+function phrMergeLooseFiles(t){
+  try{
+    const FRE=/```(?:files|multifile|repo|codeproject|workspace)[^\n]*\n([\s\S]*?)\n```/g;
+    const all=[...t.matchAll(FRE)];
+    if(!all.length)return t;
+    const first=all[0];
+    const have=new Set([...first[1].matchAll(/^--- (?:file|test):\s*(\S+)/gm)].map(x=>x[1]));
+    let add="",out=t;
+    // 1) additional files blocks
+    for(let i=all.length-1;i>=1;i--){
+      const body=all[i][1].split("\n");let k=body.findIndex(l=>/^--- (?:file|test):/.test(l));
+      if(k<0)continue;
+      add="\n"+body.slice(k).join("\n")+add;
+      out=out.slice(0,all[i].index)+out.slice(all[i].index+all[i][0].length);
+    }
+    // 2) loose code fences with a file name just before them or in a first-line comment
+    const LRE=/([^\n]*)\n```(css|javascript|js|json|html|python|py|markdown|md)[^\n]*\n([\s\S]*?)\n```/g;
+    const f0=out.indexOf(first[0]),f1=f0+first[0].length;
+    const parts=[out.slice(0,f0),out.slice(f1)];
+    const done=[];
+    for(let p=0;p<2;p++){
+      parts[p]=parts[p].replace(LRE,(m,prev,lang,code)=>{
+        let nm=(prev.match(/([\w\-./]+\.(?:css|js|mjs|html|json|py|md))\b/)||[])[1];
+        if(!nm){const c=code.split("\n")[0].match(/^(?:\/\/|\/\*|#|<!--)\s*([\w\-./]+\.(?:css|js|mjs|html|json|py|md))/);if(c)nm=c[1]}
+        if(!nm||have.has(nm))return m;
+        have.add(nm);add+="\n--- file: "+nm+"\n"+code;return "";
+      });
+    }
+    if(!add)return out===t?t:out;
+    const rebuilt=first[0].replace(/\n```$/,add+"\n```");
+    return parts[0]+rebuilt+parts[1];
+  }catch(e){return t}
 }
 async function fetchAI(messages,useVision,isCodeQuery,opts){
   opts=opts||{};
@@ -5188,6 +5224,7 @@ function toggleReaction(btn,id,type){
 // execTool, and finishTurn) — never scraped from the model's free-text output, which could contain
 // fabricated URLs. The old extractRealSources()/getSmartSources() text-scraper was removed.
 const LONG_TEXT_THRESHOLD=6000;
+const PHR_PROJ_RE=/```(?:files|multifile|repo|codeproject|workspace|studio)\b/i; // answers that carry a live project are always rendered in full (never collapsed to a doc card)
 function downloadTextFile(filename,text){
   const blob=new Blob([text],{type:"text/plain;charset=utf-8"});
   const url=URL.createObjectURL(blob);
@@ -5197,7 +5234,7 @@ function downloadTextFile(filename,text){
 async function streamMarkdown(aiId,raw){
   const _wasStreamed=!!window.__phrStreamed;window.__phrStreamed=false; // one-shot flag set by send()/Stop
   const el=document.getElementById(aiId);if(!el)return;
-  if(raw.length>LONG_TEXT_THRESHOLD){
+  if(raw.length>LONG_TEXT_THRESHOLD&&!PHR_PROJ_RE.test(raw)){
     trackFile("doc",`response_${(chats.find(c=>c.id==curId)?.files||[]).filter(f=>f.type==="doc").length+1}.md`,raw);
     const preview=raw.substring(0,420).trim();
     const enc=safeEnc(raw);
@@ -5312,7 +5349,7 @@ function loadChat(id){
       addUI(m.u,"user","u-"+i,m.uText);
       const w=document.createElement("div");w.className="msg-wrap ai-wrap";
       const enc=safeEnc(m.aRaw||""),sId=`sp-${i}-loaded`;
-      const isLong=(m.aRaw||"").length>LONG_TEXT_THRESHOLD;
+      const isLong=(m.aRaw||"").length>LONG_TEXT_THRESHOLD&&!PHR_PROJ_RE.test(m.aRaw||"");
       const bodyHtml=isLong?renderMD((m.aRaw||"").substring(0,420).trim())+`<div class="code-block-wrapper" style="display:flex;align-items:center;justify-content:space-between;padding:18px;margin-top:14px"><div style="display:flex;align-items:center;gap:13px"><span style="font-size:26px">📜</span><div><div style="font-weight:bold;color:#fff;font-family:'Space Mono',monospace">Full response (${(m.aRaw||"").length.toLocaleString()} chars)</div></div></div><div style="display:flex;gap:6px"><button class="code-tool-btn" onclick="openVirtualEditor('${enc}','response.md',${(m.aRaw||"").split("\\n").length})">⚡ Open</button><button class="code-tool-btn" onclick="downloadTextFile('phraortes-response.md',decodeURIComponent('${enc}'))">⬇ Save</button></div></div>`:(m.imgUrl?imageMsgHTML(m.imgUrl,m.aRaw):(/^\[Image rendered/.test(m.aRaw||"")?imageMsgHTML(null,m.aRaw):(m.aRaw?renderMD(m.aRaw):m.a)));
       const srcs=m.realSources||[],encSrc=safeEnc(JSON.stringify(srcs)),bHTML=getBranchHTML(i);
       const srcChipHTML=srcs.length?`<div class="source-chip" onclick="openSourceDrawer('${encSrc}','Archived')">🌐 ${srcs.length} Source${srcs.length>1?"s":""}</div>`:"";
