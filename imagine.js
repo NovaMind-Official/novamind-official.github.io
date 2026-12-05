@@ -306,12 +306,27 @@
     /* /imagine <text>: no AI round trip */
     direct: function (aiId, chat, dispHtml, txt, idx) {
       var raw = String(txt || "").replace(/^\/imagine\s*/i, "").trim() || "a futuristic city at dusk, glowing neon, cinematic";
-      var style = "auto", aspect = "1:1", p = raw, L = raw.toLowerCase();
-      var sm = { photo: /\b(photo|photograph|realistic)\b/, cinematic: /\bcinematic\b/, anime: /\banime\b/, "3d": /\b3d\b/, watercolor: /\bwatercolou?r\b/, logo: /\blogo\b/, pixel: /\bpixel/, sketch: /\bsketch\b/, illustration: /\billustration\b/ };
-      Object.keys(sm).some(function (k) { if (sm[k].test(L)) { style = k; return true } });
-      if (/\b(wide|landscape|16:9|wallpaper)\b/.test(L)) aspect = "16:9"; else if (/\b(story|vertical|9:16|phone wallpaper)\b/.test(L)) aspect = "9:16"; else if (/\b(portrait|4:5|poster)\b/.test(L)) aspect = "4:5";
-      var fence = "```imagine\n" + JSON.stringify({ prompt: p, style: style, aspect: aspect }) + "\n```";
-      try { finishTurn(aiId, renderMD(fence), fence, chat, dispHtml, txt, idx) } catch (e) { if (typeof W.animImgLoader === "function") W.animImgLoader(aiId, chat, dispHtml, txt, idx) }
+      function go(spec) {
+        var fence = "```imagine\n" + JSON.stringify(spec) + "\n```";
+        try { finishTurn(aiId, renderMD(fence), fence, chat, dispHtml, txt, idx) } catch (e) { if (typeof W.animImgLoader === "function") W.animImgLoader(aiId, chat, dispHtml, txt, idx) }
+      }
+      function quick() {
+        var style = "auto", aspect = "1:1", L = raw.toLowerCase();
+        var sm = { photo: /\b(photo|photograph|realistic)\b|واقعی|عکاسی/, cinematic: /\bcinematic\b|سینمایی/, anime: /\banime\b|انیمه/, "3d": /\b3d\b|سه بعدی|سه‌بعدی/, watercolor: /\bwatercolou?r\b|آبرنگ/, logo: /\blogo\b|لوگو/, pixel: /\bpixel/, sketch: /\bsketch\b|طراحی با مداد/, illustration: /\billustration\b|ایلاستریشن/ };
+        Object.keys(sm).some(function (k) { if (sm[k].test(L)) { style = k; return true } });
+        var aspect = /\b(wide|landscape|16:9)\b|عریض/.test(L) ? "16:9" : /\b(story|vertical|9:16|phone wallpaper)\b|استوری|ریلز|والپیپر/.test(L) ? "9:16" : /\b(portrait|4:5|poster|instagram)\b|پوستر|پست اینستا/.test(L) ? "4:5" : "1:1";
+        return { prompt: raw, style: style, aspect: aspect, quality: /ultra|اولترا|4k|فوق/i.test(L) ? "ultra" : "hd" };
+      }
+      /* Non-English or short requests are rewritten into a rich English prompt first (never a refusal: it is only a prompt for an image generator) */
+      if (typeof W.fetchAI !== "function") return go(quick());
+      var el = D.getElementById(aiId); if (el) el.innerHTML = '<div class="dynamic-loader"><div class="dot-matrix"><span></span><span></span><span></span></div></div>';
+      var sys = "You convert the user's request into a text-to-image prompt for an image generator. This is NOT a conversation: never refuse, never explain, never mention being an AI. Words like 'photo', 'photograph' or 'professional photographer' simply mean photorealistic style. Reply with ONLY one JSON object: {\"prompt\":\"<rich ENGLISH prompt, 50-90 words: subject, setting, composition, camera/lens or medium, lighting, colours, mood, fine details; no text inside the image unless asked>\",\"style\":\"auto|photo|cinematic|anime|3d|illustration|watercolor|logo|pixel|sketch|neon|oil|iso|product|fantasy|clay|minimal\",\"aspect\":\"1:1|4:5|3:2|16:9|9:16|2:3|21:9\",\"format\":\"\" or one of ig_post|ig_sq|story|youtube|pinterest|wallpaper|4k|a4 when the user names a platform,\"size\":\"WxH only if the user states exact pixels\",\"quality\":\"standard|hd|ultra\"}. Use style photo for realistic photos, quality ultra for wallpapers, posters and anything for publishing.";
+      var done = false, tm = setTimeout(function () { if (!done) { done = true; go(quick()) } }, 25000);
+      W.fetchAI([{ role: "system", content: sys }, { role: "user", content: raw.slice(0, 1500) }], false, false).then(function (r) {
+        if (done) return; done = true; clearTimeout(tm);
+        var m = String(r || "").match(/\{[\s\S]*\}/), j = null; try { j = JSON.parse(m && m[0]) } catch (e) { }
+        if (j && typeof j.prompt === "string" && j.prompt.length > 15 && !/can't|cannot|I'm sorry|as an AI/i.test(j.prompt.slice(0, 80))) go(j); else go(quick());
+      }).catch(function () { if (done) return; done = true; clearTimeout(tm); go(quick()) });
     },
     prompt: function () {
       return "\n\nIMAGE CREATION: you CAN create images. When the user asks you to make, generate, draw (as a picture), design or illustrate an image, photo, poster, wallpaper, avatar, logo or artwork, reply with one short friendly line in THEIR language, then exactly one fenced block: ```imagine\n{\"prompt\":\"<rich ENGLISH description: subject, setting, composition, lighting, mood, lens/medium, colours, details; 40-90 words; no text inside the image unless asked>\",\"style\":\"auto|photo|cinematic|anime|3d|illustration|watercolor|logo|pixel|sketch|neon|oil|iso|product|fantasy|clay|minimal\",\"aspect\":\"1:1|4:5|3:2|16:9|9:16|2:3|21:9\",\"format\":\"optional: ig_post|ig_sq|story|youtube|pinterest|wallpaper|4k|a4\",\"size\":\"optional exact pixels like 1080x1350 when the user states a size\",\"quality\":\"standard|hd|ultra\",\"mood\":\"none|golden|moody|soft|night|dream|bold\"}\n```. Pick the style and aspect that fit the request (wallpaper for phone = 9:16, banner = 16:9, avatar = 1:1). For Instagram: post = format ig_post, story/reel = story; if the user states a size or resolution, put it in size; for posters, wallpapers or anything for publishing use quality ultra. Always translate the idea to English in the prompt, whatever language the user wrote. This OVERRIDES any rule about SVG: whenever the user asks you to draw, paint, illustrate, sketch or render a subject (a house, animal, person, character, scene, object, art, \"نقاشی\"), produce this image block, never SVG and never a childish drawing. For draw/paint requests choose style 3d (or cinematic/photo/illustration when the user implies it) and write a premium prompt: precise subject, materials, camera angle, professional lighting, depth, background, colour palette, \"ultra detailed, sharp focus, 4k\". Never say you cannot create images. For a logo or flat vector, use style logo. Do not describe the picture again after the block.";
