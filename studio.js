@@ -283,5 +283,5 @@
   function checkHash() { var m = /^#app=([\w-]+)$/.exec(location.hash || ""); if (m) openViewer(m[1]); }
   window.addEventListener("hashchange", checkHash);
   setTimeout(checkHash, 300);
-  W.studio = { parse: parse, buildDoc: buildDoc, LIBS: LIBS };
+  W.studio = { parse: parse, buildDoc: buildDoc, LIBS: LIBS, pub: pubLink };
 })();

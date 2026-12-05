@@ -23,9 +23,9 @@
 
   var L = {
     en: { badge: "Project", files: "Files", preview: "Preview", tests: "Tests", console: "Console", run: "▶ Run", test: "Run tests", zip: "Export ZIP", copy: "Copy all", fix: "Fix with AI", add: "New file", del: "Delete", name: "File name (e.g. src/util.js)",
-      none: "No tests in this project", testing: "Testing…", verified: "Verified", failing: "Not passing", fixing: "Self-fixing", attempt: "attempt", honest: "Tests still fail after 3 automatic attempts — treat this code as unverified.", noTests: "Unverified (no tests)", pass: "passed", fail: "failed", sandbox: "Runs in an isolated sandbox · no network", log: "Verification log", nofiles: "The project has no files", empty: "—", ok: "Done" },
+      none: "No tests in this project", testing: "Testing…", verified: "Verified", failing: "Not passing", fixing: "Self-fixing", attempt: "attempt", honest: "Tests still fail after 3 automatic attempts — treat this code as unverified.", noTests: "Unverified (no tests)", pass: "passed", fail: "failed", sandbox: "Runs in an isolated sandbox · no network", log: "Verification log", nofiles: "The project has no files", empty: "—", ok: "Done", pub: "Publish ⤴", pubbig: "Too big to share as a link", linkok: "Link copied", s_plan: "Plan", s_write: "Write", s_run: "Run", s_test: "Test", s_fix: "Fix", s_ready: "Ready", wrote: "files written", live: "Live", nerr: "Found an error — fixing it", clean: "Runs clean", needs: "Needs attention", dev_phone: "Phone", dev_wide: "Wide" },
     fa: { badge: "پروژه", files: "فایل‌ها", preview: "پیش‌نمایش", tests: "تست‌ها", console: "کنسول", run: "▶ اجرا", test: "اجرای تست‌ها", zip: "خروجی ZIP", copy: "کپی همه", fix: "رفع با هوش مصنوعی", add: "فایل جدید", del: "حذف", name: "نام فایل (مثلاً src/util.js)",
-      none: "این پروژه تست ندارد", testing: "در حال تست…", verified: "تأییدشده", failing: "ناموفق", fixing: "رفع خودکار", attempt: "تلاش", honest: "بعد از ۳ تلاش خودکار هنوز تست‌ها شکست می‌خورند — این کد را تأییدنشده در نظر بگیر.", noTests: "تأییدنشده (بدون تست)", pass: "موفق", fail: "ناموفق", sandbox: "در سندباکس ایزوله اجرا می‌شود · بدون شبکه", log: "گزارش راستی‌آزمایی", nofiles: "پروژه فایلی ندارد", empty: "—", ok: "انجام شد" }
+      none: "این پروژه تست ندارد", testing: "در حال تست…", verified: "تأییدشده", failing: "ناموفق", fixing: "رفع خودکار", attempt: "تلاش", honest: "بعد از ۳ تلاش خودکار هنوز تست‌ها شکست می‌خورند — این کد را تأییدنشده در نظر بگیر.", noTests: "تأییدنشده (بدون تست)", pass: "موفق", fail: "ناموفق", sandbox: "در سندباکس ایزوله اجرا می‌شود · بدون شبکه", log: "گزارش راستی‌آزمایی", nofiles: "پروژه فایلی ندارد", empty: "—", ok: "انجام شد", pub: "انتشار ⤴", pubbig: "برای لینک بیش از حد بزرگ است", linkok: "لینک کپی شد", s_plan: "طرح", s_write: "نوشتن", s_run: "اجرا", s_test: "تست", s_fix: "رفع", s_ready: "آماده", wrote: "فایل نوشته شد", live: "زنده", nerr: "خطا پیدا شد، در حال رفع", clean: "بدون خطا اجرا شد", needs: "نیاز به بررسی", dev_phone: "گوشی", dev_wide: "عریض" }
   };
   function tt(lg, k) { return (L[lg] && L[lg][k]) || L.en[k] || k; }
 
@@ -115,6 +115,7 @@
     ".mf-log{max-height:340px;overflow:auto;padding:10px 12px;font:12px/1.6 'IBM Plex Mono',monospace;direction:ltr;text-align:left;-webkit-user-select:text;user-select:text}.mf-log div{padding:2px 0;white-space:pre-wrap;word-break:break-word}.mf-log .error,.mf-log .no{color:#ff8d7f}.mf-log .warn{color:#F4D98B}.mf-log .yes{color:#7be0ae}.mf-log .hd{opacity:.55;margin-top:6px}" +
     ".mf-bar{display:flex;gap:8px;padding:10px 14px 12px;flex-wrap:wrap;border-top:1px solid rgba(255,255,255,.08)}.mf-bar .phr-w-btn{flex:none}.mf-note{padding:0 14px 12px;font-size:11px;opacity:.5}.mf-hon{margin:0 14px 10px;padding:9px 12px;border-radius:12px;background:rgba(255,107,90,.1);border:1px solid rgba(255,107,90,.35);font-size:12.5px;line-height:1.6}" +
     "@media(max-width:520px){.mf-body{grid-template-columns:1fr}.mf-tree{max-height:none;border-right:0;border-bottom:1px solid rgba(255,255,255,.08);display:flex;gap:4px;overflow-x:auto;padding:6px}.mf-tree button{width:auto;flex:none}.mf-tree .dir{display:none}}";
+  CSS += '\n/* ===== Build-agent look (timeline + stage) ===== */\n.mf-tl{margin:0 14px 10px;padding:12px 12px 10px;border-radius:16px;border:1px solid rgba(255,255,255,.09);background:linear-gradient(180deg,rgba(232,196,104,.07),rgba(255,255,255,.02))}\n.mf-st{display:flex;align-items:center;gap:0}.mf-s{flex:1;display:grid;justify-items:center;gap:5px;position:relative;font:600 10.5px \'Space Grotesk\',\'Vazirmatn\',sans-serif;color:rgba(244,235,221,.45)}\n.mf-s i{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:10px;border:1.5px solid rgba(255,255,255,.18);background:#0d0906;position:relative;z-index:1;transition:all .3s}\n.mf-s:not(:last-child)::after{content:"";position:absolute;top:10px;left:55%;width:90%;height:2px;background:rgba(255,255,255,.1);z-index:0}\n.mf-s.done{color:#e9dfc6}.mf-s.done i{background:#1f3b24;border-color:#3f8b4b;color:#7be08b}.mf-s.done:not(:last-child)::after{background:linear-gradient(90deg,#3f8b4b,rgba(255,255,255,.1))}\n.mf-s.run{color:#E8C468}.mf-s.run i{border-color:#E8C468;border-top-color:transparent;animation:mfsp 1s linear infinite}\n.mf-s.bad{color:#ff9a8c}.mf-s.bad i{background:#3b1f1f;border-color:#c0584b;color:#ff8f8f}.mf-s.skip{opacity:.35}\n@keyframes mfsp{to{transform:rotate(360deg)}}\n.mf-msg{margin-top:9px;font:500 12px/1.4 \'Space Grotesk\',\'Vazirmatn\',sans-serif;color:#d9c58c;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mf-msg b{color:#F4EBDD;font-weight:600}\n.mf-pbar{height:3px;border-radius:99px;background:rgba(255,255,255,.08);margin-top:9px;overflow:hidden}.mf-pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#E8C468,#F4D98A);transition:width .5s}\n.mf-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:0 14px 10px}.mf-chips::-webkit-scrollbar{display:none}.mf-chips button{flex:none;font:11px \'IBM Plex Mono\',monospace;padding:6px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#d9c58c;animation:mfin .4s both}.mf-chips button.on{border-color:rgba(232,196,104,.55);color:#E8C468;background:rgba(232,196,104,.1)}.mf-chips button.t{color:#a9c7ff}\n@keyframes mfin{from{opacity:0;transform:translateY(5px)}}\n.mf-stage{position:relative;background:repeating-conic-gradient(#14100b 0 25%,#0f0b08 0 50%) 0 0/16px 16px;display:grid;justify-items:center;padding:0}\n.mf-stage.phone{padding:12px 0}.mf-stage.phone .mf-fr{width:min(100%,340px);border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.12)}\n.mf-dev{position:absolute;top:8px;right:8px;display:flex;gap:2px;padding:2px;border-radius:10px;background:rgba(0,0,0,.55);z-index:3}.mf-dev button{border:0;background:none;color:rgba(255,255,255,.6);border-radius:8px;padding:5px 9px;font:600 10.5px \'Space Grotesk\',sans-serif}.mf-dev button.on{background:rgba(232,196,104,.25);color:#E8C468}\n.mf-live{position:absolute;left:10px;top:10px;z-index:3;display:flex;align-items:center;gap:6px;font:700 10px \'Space Mono\',monospace;color:#7be08b;background:rgba(0,0,0,.55);padding:4px 9px;border-radius:99px}.mf-live::before{content:"";width:6px;height:6px;border-radius:50%;background:#7be08b;animation:mflv 1.6s infinite}\n@keyframes mflv{50%{opacity:.3}}\n@media(max-width:520px){.mf-body{grid-template-columns:1fr!important}.mf-tree{display:none!important}}\n@media(prefers-reduced-motion:reduce){.mf-s i,.mf-live::before{animation:none!important}.mf-chips button{animation:none}}\n';
   (function () { var s = document.createElement("style"); s.id = "mf-css"; s.textContent = CSS; document.head.appendChild(s); })();
 
   function ask(text) { try { var ui = document.getElementById("ui"); if (ui && typeof window.PHR_sendText === "function") return window.PHR_sendText(text); } catch (e) {} return false; }
@@ -129,20 +130,20 @@
     var title = P.title || "";
     root.classList.add("mf");
     root.innerHTML = '<div class="phr-w-head"><span class="phr-w-badge">' + esc(T("badge")) + '</span><span class="phr-w-title">' + esc(title) + '</span><button class="phr-w-x" data-a="full" title="Expand">⤢</button></div>' +
-      '<div class="mf-top"><span class="mf-badge"><i></i><b></b></span></div><div class="mf-hon" hidden></div>' +
+      '<div class="mf-top"><span class="mf-badge"><i></i><b></b></span></div><div class="mf-tl"><div class="mf-st"></div><div class="mf-msg"></div><div class="mf-pbar"><i></i></div></div><div class="mf-chips"></div><div class="mf-hon" hidden></div>' +
       '<div class="mf-body"><div class="mf-tree"></div><div class="mf-main"><div class="mf-tabs"></div>' +
-      '<div class="mf-pane on" data-p="preview"><iframe class="mf-fr" sandbox="allow-scripts" title="preview"></iframe></div>' +
+      '<div class="mf-pane on" data-p="preview"><div class="mf-stage phone"><span class="mf-live">LIVE</span><div class="mf-dev"><button data-d="phone" class="on">'+esc(T("dev_phone"))+'</button><button data-d="wide">'+esc(T("dev_wide"))+'</button></div><iframe class="mf-fr" sandbox="allow-scripts" title="preview"></iframe></div></div>' +
       '<div class="mf-pane" data-p="tests"><div class="mf-log" data-l="tests"></div></div>' +
       '<div class="mf-pane" data-p="console"><div class="mf-log" data-l="console"></div></div>' +
       '<div class="mf-pane" data-p="edit"><textarea class="mf-ed" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div></div></div>' +
-      '<div class="mf-bar"><button class="phr-w-btn" data-a="run">' + esc(T("run")) + '</button><button class="phr-w-btn" data-a="test">' + esc(T("test")) + '</button><button class="phr-w-btn" data-a="add">+ ' + esc(T("add")) + '</button><button class="phr-w-btn" data-a="del">' + esc(T("del")) + '</button><button class="phr-w-btn" data-a="fix">' + esc(T("fix")) + '</button><button class="phr-w-btn" data-a="copy">' + esc(T("copy")) + '</button><button class="phr-w-btn gold" data-a="zip">' + esc(T("zip")) + '</button></div>' +
+      '<div class="mf-bar"><button class="phr-w-btn gold" data-a="pub">' + esc(T("pub")) + '</button><button class="phr-w-btn" data-a="run">' + esc(T("run")) + '</button><button class="phr-w-btn" data-a="test">' + esc(T("test")) + '</button><button class="phr-w-btn" data-a="add">+ ' + esc(T("add")) + '</button><button class="phr-w-btn" data-a="del">' + esc(T("del")) + '</button><button class="phr-w-btn" data-a="fix">' + esc(T("fix")) + '</button><button class="phr-w-btn" data-a="copy">' + esc(T("copy")) + '</button><button class="phr-w-btn gold" data-a="zip">' + esc(T("zip")) + '</button></div>' +
       '<div class="mf-note">' + esc(T("sandbox")) + '</div>';
     var q = function (s) { return root.querySelector(s); };
     var ta = q(".mf-ed"), fr = q(".mf-fr"), badge = q(".mf-badge"), hon = q(".mf-hon");
 
     function hasTests() { return P.files.some(function (f) { return f.test; }); }
     function persist() { ls(key, JSON.stringify({ files: P.files, entry: P.entry, status: status, attempts: attempts })); }
-    function setBadge(cls, txt) { badge.className = "mf-badge " + cls; badge.querySelector("b").textContent = txt; }
+    function setBadge(cls, txt) { badge.className = "mf-badge " + cls; badge.querySelector("b").textContent = txt; if (typeof paintTL === "function") paintTL(); }
     function paintBadge() {
       if (busy) return;
       if (!hasTests()) { setBadge("", T("noTests")); return; }
@@ -155,7 +156,7 @@
         var d = f.name.indexOf("/") > 0 ? f.name.replace(/\/[^/]*$/, "") : ""; if (d && !dirs[d]) { dirs[d] = 1; h += '<div class="dir">' + esc(d) + "/</div>"; }
         h += '<button class="' + (f === cur ? "on " : "") + (f.test ? "t" : "") + '" data-f="' + esc(f.name) + '">' + esc(f.name.replace(/^.*\//, "")) + "</button>";
       });
-      q(".mf-tree").innerHTML = h;
+      q(".mf-tree").innerHTML = h; if (typeof paintChips === "function") paintChips();
     }
     function paintTabs() {
       var tabs = [["preview", T("preview")], ["edit", cur ? cur.name.replace(/^.*\//, "") : "—"], ["tests", T("tests")], ["console", T("console")]];
@@ -172,7 +173,7 @@
     }
     function runPreview() {
       logs = []; paintLogs(); if (!P.entry && !P.files.some(function (f) { return /\.html?$/i.test(f.name); })) { fr.srcdoc = "<body style='font:14px system-ui;padding:20px;color:#555'>No HTML entry — this project has no preview. Use Tests.</body>"; return; }
-      fr.srcdoc = inlineDoc(P, false, id);
+      fr.srcdoc = inlineDoc(P, false, id); rtState = "run"; paintTL(); var _id = ++rtTok; setTimeout(function () { if (_id !== rtTok) return; rtState = rtErrors().length ? "bad" : "ok"; paintTL(); }, 2100);
     }
     function runTests() {
       return new Promise(function (resolve) {
@@ -190,6 +191,54 @@
       });
     }
     function failText(res) { return res.filter(function (r) { return !r.ok; }).map(function (r) { return "- " + r.n + ": " + r.e; }).join("\n"); }
+
+    /* ---------- build timeline, chips, runtime auto-fix, publish ---------- */
+    var rtState = "idle", fixingNow = false, dev = "phone", rtTok = 0;
+    function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    function rtErrors() { return logs.filter(function (l) { return l.t === "error"; }); }
+    function paintChips() {
+      var h = ""; P.files.forEach(function (f, i) { h += '<button data-f="' + esc(f.name) + '" class="' + (f === cur ? "on " : "") + (f.test ? "t" : "") + '" style="animation-delay:' + Math.min(i, 12) * 40 + 'ms">' + esc(f.name) + "</button>"; });
+      var c = q(".mf-chips"); if (c) c.innerHTML = h;
+    }
+    function paintTL() {
+      var nTests = hasTests(), errs = rtErrors().length, ver = lastRes && lastRes.length && lastRes.every(function (r) { return r.ok; });
+      var S = { plan: "done", write: "done" };
+      S.run = rtState === "run" ? "run" : (errs ? "bad" : (rtState === "ok" ? "done" : "")); 
+      S.test = !nTests ? "skip" : (busy && !fixingNow ? "run" : (lastRes ? (ver ? "done" : "bad") : ""));
+      S.fix = fixingNow || (busy && attempts > 0 && !ver) ? "run" : (attempts > 0 ? "done" : "skip");
+      var allOk = S.run === "done" && (S.test === "skip" || S.test === "done") && !fixingNow && !busy && !errs;
+      S.ready = allOk ? "done" : ((errs || S.test === "bad") && !fixingNow && !busy && rtState !== "run" ? "bad" : "");
+      var order = ["plan", "write", "run", "test", "fix", "ready"], icon = { done: "✓", bad: "!", run: "", skip: "–", "": "" }, h = "", done = 0, tot = 0;
+      order.forEach(function (k) { var st = S[k]; if (st !== "skip") { tot++; if (st === "done") done++; } h += '<div class="mf-s ' + st + '"><i>' + (icon[st] || "") + "</i>" + esc(T("s_" + k)) + "</div>"; });
+      q(".mf-st").innerHTML = h;
+      var n = P.files.filter(function (f) { return !f.test; }).length, m;
+      if (fixingNow) m = "<b>" + esc(T("nerr")) + "</b>" + (attempts ? " · " + esc(T("attempt")) + " " + attempts : "");
+      else if (busy) m = "<b>" + esc(T("testing")) + "</b>";
+      else if (errs) m = "<b>" + esc(T("needs")) + "</b> · " + esc(String(rtErrors().slice(-1)[0].m).slice(0, 90));
+      else if (S.ready === "done") m = "<b>" + esc(T("clean")) + "</b>" + (nTests && lastRes ? " · " + esc(T("verified")) + " " + lastRes.filter(function (r) { return r.ok; }).length + "/" + lastRes.length : "");
+      else m = esc(P.files.length + " " + T("wrote"));
+      q(".mf-msg").innerHTML = m;
+      q(".mf-pbar i").style.width = Math.round(done / Math.max(1, tot) * 100) + "%";
+    }
+    async function aiFixText(why) {
+      if (typeof window.fetchAI !== "function") return false;
+      var sys = { role: "system", content: "You are a careful senior engineer fixing a broken web project. Reply with ONLY one fenced block whose language is  files  containing the FULL corrected project in the same format (header lines title:/entry:, then --- file: path and --- test: path sections). Keep the design and features; fix the real cause. Classic scripts only, no network, no localStorage." };
+      var usr = { role: "user", content: why + "\n\nCurrent project:\n```files\n" + serialize(P) + "```" };
+      var reply = ""; try { reply = await window.fetchAI([sys, usr], false, false); } catch (e) { return false; }
+      var np = extractProject(typeof reply === "string" ? reply : (reply && reply.content) || ""); if (!np) return false;
+      P.files = np.files; if (np.entry) P.entry = np.entry; cur = P.files.filter(function (f) { return f.name === (cur && cur.name); })[0] || P.files[0];
+      paintTree(); paintChips(); paintTabs(); ta.value = cur ? cur.text : ""; runPreview(); persist(); return true;
+    }
+    async function runtimeFix() {
+      if (busy || fixingNow) return; var rounds = 0; await sleep(2600);
+      while (rounds < 2) {
+        if (!rtErrors().length) break;
+        fixingNow = true; attempts++; paintTL();
+        var ok = await aiFixText("The preview throws these console errors:\n" + rtErrors().slice(-5).map(function (l) { return l.m; }).join("\n"));
+        fixingNow = false; if (!ok) break; rounds++; await sleep(2600);
+      }
+      fixingNow = false; paintTL(); persist();
+    }
 
     async function verify(autoFix) {
       if (busy) return; busy = true;
@@ -212,12 +261,14 @@
       } finally { busy = false; persist(); paintBadge(); paintLogs(); }
     }
 
-    function onMsg(e) { var d = e.data; if (!d || d.phrmf !== id || d.t === "tests") return; logs.push({ t: d.t, m: d.m }); if (logs.length > 200) logs.shift(); paintLogs(); }
+    function onMsg(e) { var d = e.data; if (!d || d.phrmf !== id || d.t === "tests") return; logs.push({ t: d.t, m: d.m }); if (logs.length > 200) logs.shift(); paintLogs(); if (d.t === "error") paintTL(); }
     window.addEventListener("message", onMsg);
     ta.addEventListener("input", function () { if (cur) cur.text = ta.value; persist(); });
     ta.addEventListener("keydown", function (e) { if (e.key === "Tab") { e.preventDefault(); var s = ta.selectionStart; ta.value = ta.value.slice(0, s) + "  " + ta.value.slice(ta.selectionEnd); ta.selectionStart = ta.selectionEnd = s + 2; if (cur) cur.text = ta.value; } });
     root.addEventListener("click", function (e) {
       var b = e.target.closest("button"); if (!b) return;
+      var dv = b.getAttribute("data-d"); if (dv) { dev = dv; var stg = q(".mf-stage"); stg.classList.toggle("phone", dv === "phone"); [].forEach.call(root.querySelectorAll(".mf-dev button"), function (x) { x.classList.toggle("on", x === b); }); return; }
+      if (b.getAttribute("data-a") === "pub") { var o0 = b.textContent; var pb = W.studio && W.studio.pub; if (!pb) return; pb(inlineDoc(P, false, id), title).then(function (u) { if (!u) { b.textContent = T("pubbig"); setTimeout(function () { b.textContent = o0; }, 2200); return; } if (navigator.share) { navigator.share({ title: title || "App", url: u }).catch(function () { }); } else { try { navigator.clipboard.writeText(u); } catch (x) { } } b.textContent = T("linkok"); setTimeout(function () { b.textContent = o0; }, 1800); }); return; }
       var f = b.getAttribute("data-f"), t = b.getAttribute("data-t"), a = b.getAttribute("data-a");
       if (f) { cur = P.files.filter(function (x) { return x.name === f; })[0]; ta.value = cur.text; tab = "edit"; paintTree(); paintTabs(); }
       else if (t) { tab = t; paintTabs(); if (t === "preview" && !fr.srcdoc) runPreview(); }
@@ -233,11 +284,11 @@
       else if (a === "zip") { var blob = zip(P.files.map(function (x) { return { name: x.name, text: x.text }; })), u = URL.createObjectURL(blob), l = document.createElement("a"); l.href = u; l.download = ((title || "project").replace(/[^\w\u0600-\u06FF-]+/g, "-").replace(/^-|-$/g, "") || "project") + ".zip"; document.body.appendChild(l); l.click(); l.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); }
     });
     if (W.attachExpand) W.attachExpand(root, q('[data-a="full"]'), function () {});
-    ta.value = cur ? cur.text : ""; paintTree(); paintTabs(); paintLogs(); paintBadge(); runPreview();
+    ta.value = cur ? cur.text : ""; paintTree(); paintTabs(); paintLogs(); paintBadge(); paintChips(); runPreview();
     if (hasTests()) {
       var live = root.closest("#chat-box") && !root.closest(".msg-history"); // only auto-fix for fresh content
       if (saved && saved.status) { status = saved.status; verify(false); } else verify(!!fresh);
-    }
+    } else if (fresh) runtimeFix();
     root._mf = { project: P, verify: verify };
   };
   W.mfile = { parse: parse, serialize: serialize, zip: zip, extract: extractProject };
