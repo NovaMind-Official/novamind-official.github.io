@@ -63,7 +63,7 @@
       ".im-cell .st{position:absolute;left:0;right:0;bottom:10px;text-align:center;font:600 11px/1 'Space Mono',ui-monospace,monospace;letter-spacing:.12em;color:#c7b27a}",
       ".im-cell.ok .st{display:none}",
       ".im-cell.bad .st{color:#ff8f8f}",
-      ".im-cu{display:flex;align-items:center;gap:5px;flex:none;margin-left:4px}.im-cu input{width:62px;box-sizing:border-box;border-radius:10px;border:1px solid rgba(232,196,104,.3);background:rgba(0,0,0,.35);color:#f3e9cc;padding:6px 8px;font:12px ui-monospace,monospace}.im-cu b{color:#9a8a5c}.im-cu button{flex:none}.im-ex em{flex:none;align-self:center;font:600 11px ui-monospace,monospace;color:#9a8a5c;margin-right:2px;font-style:normal}",".im-chips{display:flex;gap:6px;overflow-x:auto;padding:10px 10px 0;scrollbar-width:none}",
+      ".im-tune,.im-acts.im-more2{display:none}.im-card.tn .im-tune{display:block}.im-card.mo .im-acts.im-more2{display:flex}.im-dots{flex:0 0 auto;min-width:42px;letter-spacing:.1em}.im-card.mo .im-dots{background:rgba(232,196,104,.16)}.im-cu{display:flex;align-items:center;gap:5px;flex:none;margin-left:4px}.im-cu input{width:62px;box-sizing:border-box;border-radius:10px;border:1px solid rgba(232,196,104,.3);background:rgba(0,0,0,.35);color:#f3e9cc;padding:6px 8px;font:12px ui-monospace,monospace}.im-cu b{color:#9a8a5c}.im-cu button{flex:none}.im-ex em{flex:none;align-self:center;font:600 11px ui-monospace,monospace;color:#9a8a5c;margin-right:2px;font-style:normal}",".im-chips{display:flex;gap:6px;overflow-x:auto;padding:10px 10px 0;scrollbar-width:none}",
       ".im-chips::-webkit-scrollbar{display:none}",
       ".im-chips button,.im-acts button{flex:none;border:1px solid rgba(232,196,104,.25);background:rgba(232,196,104,.06);color:#d9c58c;border-radius:999px;padding:7px 12px;font:600 11.5px/1 -apple-system,system-ui,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}",
       ".im-chips button.on{background:#E8C468;color:#1a1306;border-color:#E8C468}",
@@ -123,22 +123,23 @@
 
   function skey(src) { var t = String(src || ""), h1 = 2166136261, h2 = 5381, i; for (i = 0; i < t.length; i++) { h1 ^= t.charCodeAt(i); h1 = Math.imul(h1, 16777619); h2 = (Math.imul(h2, 33) ^ t.charCodeAt(i)) | 0 } return "phr_im_" + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + t.length }
   function saved(k) { try { return JSON.parse(localStorage.getItem(k) || "null") } catch (e) { return null } }
-  function persist(id) { var st = ST[id]; if (!st || !st.k) return; try { localStorage.setItem(st.k, JSON.stringify({ s: st.s, seeds: st.seeds })) } catch (e) { } }
+  function persist(id) { var st = ST[id]; if (!st || !st.k) return; try { var o = saved(st.k); localStorage.setItem(st.k, JSON.stringify({ s: st.s, seeds: st.seeds, t: o && o.t || Date.now() })) } catch (e) { } }
   function html(src) {
     css();
     var j = parse(src);
     if (!j) return '<div class="im-card"><div class="im-top"><span>✦ IMAGE</span><em>composing prompt…</em></div><div class="im-grid"><div class="im-cell" style="--ar:1"><div class="sh"></div><div class="st">WRITING THE PROMPT…</div></div></div><div style="height:12px"></div></div>';
     var sk = skey(src), sv = saved(sk), s = sv && sv.s && sv.s.prompt ? sv.s : norm(j), id = "im" + (++uid) + "_" + Date.now().toString(36);
-    ST[id] = { s: s, seeds: sv && sv.seeds && sv.seeds.length ? sv.seeds.slice(0, 4) : [s.seed], n: 1, k: sk };
+    ST[id] = { s: s, seeds: sv && sv.seeds && sv.seeds.length ? sv.seeds.slice(0, 4) : [s.seed], n: 1, k: sk, passive: !!(sv && sv.t && Date.now() - sv.t > 180000) };
     setTimeout(function () { paintAll(id) }, 30);
     return '<div class="im-card" id="' + id + '" data-id="' + id + '"><div class="im-top"><span>✦ IMAGE</span><em class="im-meta">' + esc(STYLES[s.style][0]) + " · " + (s.out ? s.out[0] + "×" + s.out[1] : s.aspect) + '</em></div><div class="im-grid" id="' + id + '-g">' + ST[id].seeds.map(function (sd) { return cellHTML(id, sd, s) }).join("") + "</div>" +
-      '<div class="im-chips">' + chips(Object.keys(STYLES).map(function (k) { return [k, STYLES[k][0]] }), s.style, "style") + "</div>" +
+      '<div class="im-tune"><div class="im-chips">' + chips(Object.keys(STYLES).map(function (k) { return [k, STYLES[k][0]] }), s.style, "style") + "</div>" +
       '<div class="im-chips">' + PRESETS.map(function (q) { return '<button type="button" class="' + (s.out && s.out[0] === q[3] && s.out[1] === q[4] ? "on" : "") + '" data-p="' + q[0] + '" onclick="PHR_IMG.fmt(this)">' + esc(q[1]) + "</button>" }).join("") + "</div>" +
       '<div class="im-chips">' + chips(Object.keys(RATIOS).map(function (k) { return [k, k] }), s.cw ? "" : s.aspect, "aspect") + '<span class="im-cu"><input type="number" inputmode="numeric" min="256" max="8192" placeholder="W" data-c="w" value="' + (s.out ? s.out[0] : "") + '"><b>×</b><input type="number" inputmode="numeric" min="256" max="8192" placeholder="H" data-c="h" value="' + (s.out ? s.out[1] : "") + '"><button type="button" onclick="PHR_IMG.custom(this)">Set</button></span></div>' +
       '<div class="im-chips">' + chips(Object.keys(MOODS).map(function (k) { return [k, MOODS[k][0]] }), s.mood, "mood") + '<button type="button" data-k="hd" class="' + (s.q ? "on" : "") + '" onclick="PHR_IMG.hd(this)">' + QN[s.q | 0].toUpperCase() + '</button></div>' +
       '<div class="im-chips"><em style="flex:none;align-self:center;font:600 11px ui-monospace,monospace;color:#9a8a5c;font-style:normal">Engine</em>' + chips(ENGINES, s.engine || "auto", "engine") + "</div>" +
-      '<div class="im-chips im-ex"><em>Save as</em>' + [["auto", "Selected size"], ["orig", "Original"], ["x2", "×2"], ["4k", "4K"]].map(function (q) { return '<button type="button" data-ex="' + q[0] + '" class="' + (s.ex === q[0] ? "on" : "") + '" onclick="PHR_IMG.ex(this)">' + q[1] + "</button>" }).join("") + "</div>" +
-      '<div class="im-acts"><button type="button" onclick="PHR_IMG.more(this)">↻ Variation</button><button type="button" onclick="PHR_IMG.edit(this)">✎ Edit</button><button type="button" onclick="PHR_IMG.improve(this)">✦ Improve</button><button type="button" onclick="PHR_IMG.save(this)">⇩ Save</button><button type="button" onclick="PHR_IMG.share(this)">⤴ Share</button><button type="button" onclick="PHR_IMG.copy(this)">⧉ Prompt</button></div>' +
+      '<div class="im-chips im-ex"><em>Save as</em>' + [["auto", "Selected size"], ["orig", "Original"], ["x2", "×2"], ["4k", "4K"]].map(function (q) { return '<button type="button" data-ex="' + q[0] + '" class="' + (s.ex === q[0] ? "on" : "") + '" onclick="PHR_IMG.ex(this)">' + q[1] + "</button>" }).join("") + "</div></div>" +
+      '<div class="im-acts"><button type="button" onclick="PHR_IMG.more(this)">↻ Variation</button><button type="button" onclick="PHR_IMG.save(this)">⇩ Save</button><button type="button" onclick="PHR_IMG.share(this)">⤴ Share</button><button type="button" class="im-dots" aria-label="More" onclick="PHR_IMG.tog(this,\'mo\')">⋯</button></div>' +
+      '<div class="im-acts im-more2"><button type="button" onclick="PHR_IMG.edit(this)">✎ Edit prompt</button><button type="button" onclick="PHR_IMG.improve(this)">✦ Improve</button><button type="button" onclick="PHR_IMG.copy(this)">⧉ Copy prompt</button><button type="button" onclick="PHR_IMG.tog(this,\'tn\')">⚙ Size &amp; style</button></div>' +
       '<div class="im-edit" id="' + id + '-e"><textarea dir="auto" spellcheck="false">' + esc(s.prompt) + '</textarea><button type="button" onclick="PHR_IMG.apply(this)">Generate again</button> <button type="button" onclick="PHR_IMG.apply(this,1)" style="background:transparent;color:#E8C468;border:1px solid rgba(232,196,104,.5)">Tweak · keep look</button></div></div>';
   }
   function root(el) { return el.closest ? el.closest(".im-card") : null }
@@ -196,6 +197,7 @@
     try { if (bl.arrayBuffer) bl.arrayBuffer().then(go, function () { }); else { var fr = new FileReader(); fr.onload = function () { go(fr.result) }; fr.readAsArrayBuffer(bl) } } catch (e) { }
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist() } catch (e) { }
   }
+  var INFL = {};
   function qlock() { try { return +localStorage.getItem("phr_imq") > Date.now() } catch (e) { return false } }
   function qset() { try { var d = new Date(); localStorage.setItem("phr_imq", String(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1, 0, 5))) } catch (e) { } }
   var QMSG = "DAILY IMAGE QUOTA USED UP · RESETS AT 03:30 TEHRAN · TAP TO RETRY";
@@ -265,11 +267,15 @@
     cget(ck, function (hit) {
       if (cell._ver !== ver) return;
       if (hit) { clearTimeout(tm); clearInterval(pt); cell._cached = true; img.src = URL.createObjectURL(hit); return }
+      if (!force && st.passive) { clearTimeout(tm); clearInterval(pt); cell.classList.add("bad"); stEl.textContent = "TAP TO CREATE THIS PICTURE AGAIN"; return }
       if (!force && marked(ck)) { clearTimeout(tm); clearInterval(pt); cell.classList.add("bad"); stEl.textContent = "SAVED COPY WAS CLEARED BY THE BROWSER · TAP TO MAKE IT AGAIN"; return }
-      if (!force && qlock()) { clearTimeout(tm); clearInterval(pt); quotaUI(cell, id, seed, st.s.prompt); return }
-      fetch(base + "/api/img", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: fullP(s2), width: dim[0], height: dim[1], seed: seed, quality: QN[qEff].toLowerCase(), engine: st.s.engine || "auto" }), signal: ctl.signal })
+      if (!force && st.passive && qlock()) { clearTimeout(tm); clearInterval(pt); quotaUI(cell, id, seed, st.s.prompt); return }
+      if (INFL[ck]) { INFL[ck].then(function (bl) { if (cell._ver === ver) { clearTimeout(tm); img.src = URL.createObjectURL(bl) } }, function () { if (cell._ver === ver) fail("network", false) }); return }
+      var fp = fetch(base + "/api/img", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: fullP(s2), width: dim[0], height: dim[1], seed: seed, quality: QN[qEff].toLowerCase(), engine: st.s.engine || "auto" }), signal: ctl.signal })
       .then(function (res) { if (!res.ok) { return res.text().then(function (tx) { var d = ""; try { d = JSON.parse(tx).detail || "" } catch (x) { } var err = new Error("HTTP " + res.status); err.code = res.status; err.detail = d; throw err }) } return res.blob() })
-      .then(function (bl) { clearTimeout(tm); if (!bl.size || bl.type.indexOf("image") !== 0) throw new Error("bad type"); if (cell._ver === ver) { cput(ck, bl); img.src = URL.createObjectURL(bl) } })
+      .then(function (bl) { clearTimeout(tm); if (!bl.size || bl.type.indexOf("image") !== 0) throw new Error("bad type"); cput(ck, bl); return bl });
+      INFL[ck] = fp; fp.then(function (bl) { setTimeout(function () { delete INFL[ck] }, 4000); if (cell._ver === ver) img.src = URL.createObjectURL(bl) }, function () { delete INFL[ck] }).catch(function () { });
+      fp
       .catch(function (e) { var c = e && e.code; fail(((e && e.message) || "network") + (e && e.detail ? " · " + e.detail : ""), c !== 501 && c !== 400, c === 429 ? 7000 : 0) });
     });
   }
@@ -389,6 +395,7 @@
         else API.save(b);
       });
     },
+    tog: function (b, c) { var r = root(b); if (r) r.classList.toggle(c) },
     zoom: function (cell) { if (cell.classList.contains("bad")) { var c0 = root(cell); if (c0) load(cell, c0.dataset.id, +cell.dataset.seed, 0, true); return } var u = cell.dataset.url; if (u && typeof W.openLightbox === "function") W.openLightbox(u) },
     save: function (b) {
       var o = cardOf(b); if (!o) return; var cell = o.c.querySelector(".im-cell.ok"); if (!cell) { toast("Wait for the image first"); return }
