@@ -181,18 +181,64 @@
     try { var rq = indexedDB.open("phr_img", 1); rq.onupgradeneeded = function () { rq.result.createObjectStore("i") }; rq.onsuccess = function () { flush(rq.result) }; rq.onerror = function () { flush(null) }; rq.onblocked = function () { flush(null) } } catch (e) { flush(null) }
   }
   function ckey(s, dim, seed) { var t = fullP(s) + "|" + (s.engine || "auto") + "|" + dim[0] + "x" + dim[1] + "|" + seed, h1 = 2166136261, h2 = 5381, i; for (i = 0; i < t.length; i++) { h1 ^= t.charCodeAt(i); h1 = Math.imul(h1, 16777619); h2 = (Math.imul(h2, 33) ^ t.charCodeAt(i)) | 0 } return "i" + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + t.length }
-  function cget(k, cb) { idb(function (db) { if (!db) return cb(null); try { var r = db.transaction("i").objectStore("i").get(k); r.onsuccess = function () { cb(r.result && r.result.b || null) }; r.onerror = function () { cb(null) } } catch (e) { cb(null) } }) }
+  function cget(k, cb) { idb(function (db) { if (!db) return cb(null); try { var r = db.transaction("i").objectStore("i").get(k); r.onsuccess = function () { var v = r.result; try { cb(v && v.ab ? new Blob([v.ab], { type: v.ty || "image/png" }) : v && v.b || null) } catch (e) { cb(null) } }; r.onerror = function () { cb(null) } } catch (e) { cb(null) } }) }
+  function mark(k, on) { try { if (on) localStorage.setItem("phr_imd_" + k, "1"); else localStorage.removeItem("phr_imd_" + k) } catch (e) { } }
+  function marked(k) { try { return !!localStorage.getItem("phr_imd_" + k) } catch (e) { return false } }
   function cput(k, bl) {
+    var go = function (ab) {
+      idb(function (db) {
+        if (!db) return; try {
+          var tx = db.transaction("i", "readwrite"), st = tx.objectStore("i"); st.put({ t: Date.now(), ab: ab, ty: bl.type }, k); tx.oncomplete = function () { mark(k, true) };
+          var all = []; st.openCursor().onsuccess = function (e) { var c = e.target.result; if (c) { all.push([c.key, c.value && c.value.t || 0]); c.continue() } else if (all.length > 120) { all.sort(function (a, b) { return a[1] - b[1] }); all.slice(0, all.length - 100).forEach(function (a) { st.delete(a[0]); mark(a[0], false) }) } }
+        } catch (e) { }
+      });
+    };
+    try { if (bl.arrayBuffer) bl.arrayBuffer().then(go, function () { }); else { var fr = new FileReader(); fr.onload = function () { go(fr.result) }; fr.readAsArrayBuffer(bl) } } catch (e) { }
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist() } catch (e) { }
+  }
+  function qlock() { try { return +localStorage.getItem("phr_imq") > Date.now() } catch (e) { return false } }
+  function qset() { try { var d = new Date(); localStorage.setItem("phr_imq", String(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1, 0, 5))) } catch (e) { } }
+  var QMSG = "DAILY IMAGE QUOTA USED UP · RESETS AT 03:30 TEHRAN · TAP TO RETRY";
+
+  /* Quota screen: calm countdown ring + the pictures already made (replaces the old red text) */
+  function qnext() { var d = new Date(); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1, 0, 0) }
+  function qtime(ms) { if (ms < 0) ms = 0; var m = Math.ceil(ms / 60000), h = Math.floor(m / 60); m = m % 60; return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m }
+  function recent(n, cb) {
     idb(function (db) {
-      if (!db) return; try {
-        var tx = db.transaction("i", "readwrite"), st = tx.objectStore("i"); st.put({ t: Date.now(), b: bl }, k);
-        var all = []; st.openCursor().onsuccess = function (e) { var c = e.target.result; if (c) { all.push([c.key, c.value && c.value.t || 0]); c.continue() } else if (all.length > 70) { all.sort(function (a, b) { return a[1] - b[1] }); all.slice(0, all.length - 60).forEach(function (a) { st.delete(a[0]) }) } }
-      } catch (e) { }
+      if (!db) return cb([]); var out = [];
+      try { var rq = db.transaction("i").objectStore("i").openCursor(); rq.onsuccess = function (e) { var c = e.target.result; if (c) { var v = c.value; if (v && v.ab) out.push([v.t || 0, v]); c.continue() } else { out.sort(function (a, b) { return b[0] - a[0] }); cb(out.slice(0, n).map(function (a) { try { return URL.createObjectURL(new Blob([a[1].ab], { type: a[1].ty || "image/png" })) } catch (x) { return null } }).filter(Boolean)) } }; rq.onerror = function () { cb([]) } } catch (e) { cb([]) }
     });
   }
-  function load(cell, id, seed, attempt) {
+  function quotaUI(cell, id, seed, prompt) {
+    if (!D.getElementById("im-qcss")) { var sty = D.createElement("style"); sty.id = "im-qcss"; sty.textContent =
+      ".im-cell.q{aspect-ratio:auto!important;height:auto!important;display:block;overflow:hidden}.im-cell.q>img,.im-cell.q>.sh,.im-cell.q>.aur,.im-cell.q>.st,.im-cell.q>.pc{display:none!important}" +
+      ".imq{position:relative;padding:18px 14px 16px;text-align:center;font-family:Inter,-apple-system,sans-serif;color:#f4efe0;cursor:default;background:radial-gradient(120% 70% at 50% 0%,rgba(232,196,104,.16),transparent 65%)}" +
+      ".imq .rg{width:132px;height:132px;position:relative;margin:2px auto 8px}.imq .rg svg{position:absolute;inset:0;transform:rotate(-90deg)}.imq .rg div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}" +
+      ".imq .rg b{font:700 25px ui-monospace,monospace;letter-spacing:-.02em}.imq .rg small{font:600 9px ui-monospace,monospace;color:#8c7a3c;letter-spacing:.16em}" +
+      ".imq h4{margin:0;font:600 17px/1.25 Inter,sans-serif;letter-spacing:-.01em}.imq p{margin:6px auto 0;max-width:30em;color:#a79f86;font-size:13px;line-height:1.5}" +
+      ".imq .gh{display:flex;justify-content:space-between;align-items:center;margin:14px 2px 0;font:700 10px ui-monospace,monospace;letter-spacing:.14em;color:#8c7a3c}" +
+      ".imq .gl{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:8px}.imq .gl img{position:static!important;inset:auto!important;opacity:1!important;height:auto!important;width:100%;aspect-ratio:1;object-fit:cover;border-radius:11px;border:1px solid rgba(232,196,104,.18);cursor:pointer;display:block}" +
+      ".imq .bt{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px}.imq .bt button{border-radius:999px;padding:10px 17px;font:600 13.5px Inter,sans-serif;cursor:pointer;border:1px solid rgba(232,196,104,.35);background:none;color:#e8c468}.imq .bt button.g{background:linear-gradient(180deg,#f0d27a,#d9ab3c);color:#1a1405;border:0}";
+      D.head.appendChild(sty) }
+    cell.classList.remove("bad", "ok", "rv"); cell.classList.add("q"); var old = cell.querySelector(".imq"); if (old) old.remove();
+    var el = D.createElement("div"); el.className = "imq";
+    el.innerHTML = '<div class="rg"><svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="58" fill="none" stroke="#2a2209" stroke-width="6"/><circle class="rp" cx="66" cy="66" r="58" fill="none" stroke="#e8c468" stroke-width="6" stroke-linecap="round" stroke-dasharray="364.4" stroke-dashoffset="0"/></svg><div><small>REFILLS IN</small><b class="rt">--:--</b><small>HOURS : MIN</small></div></div>' +
+      '<h4>The image studio is resting</h4><p>Today\'s free image energy is used. It recharges at 03:30 Tehran time. Everything you made is still here.</p>' +
+      '<div class="gh" style="display:none"><span>YOUR RECENT PICTURES</span></div><div class="gl"></div>' +
+      '<div class="bt"><button type="button" class="g" data-q="cp">Copy prompt</button><button type="button" data-q="re">Try again</button></div>';
+    cell.appendChild(el);
+    var rt = el.querySelector(".rt"), rp = el.querySelector(".rp"), tm = setInterval(function () { if (!D.body.contains(el)) return clearInterval(tm); tick() }, 20000);
+    function tick() { var left = qnext() - Date.now(); rt.textContent = qtime(left); rp.setAttribute("stroke-dashoffset", String(364.4 * (1 - Math.max(0, Math.min(1, left / 86400000))))) } tick();
+    recent(3, function (u) { if (!u.length) return; el.querySelector(".gh").style.display = "flex"; var gl = el.querySelector(".gl"); u.forEach(function (x) { var im = D.createElement("img"); im.src = x; im.alt = ""; im.onclick = function (e) { e.stopPropagation(); if (typeof W.openLightbox === "function") W.openLightbox(x) }; gl.appendChild(im) }) });
+    el.addEventListener("click", function (e) {
+      e.stopPropagation(); var b = e.target.closest && e.target.closest("button"); if (!b) return;
+      if (b.dataset.q === "cp") { try { navigator.clipboard.writeText(prompt || ""); b.textContent = "Copied ✓"; setTimeout(function () { b.textContent = "Copy prompt" }, 1600) } catch (x) { } }
+      else { try { localStorage.removeItem("phr_imq") } catch (x) { } clearInterval(tm); el.remove(); cell.classList.remove("q"); load(cell, id, seed, 0, true) }
+    });
+  }
+  function load(cell, id, seed, attempt, force) {
     var st = ST[id]; if (!st) return; persist(id);
-    cell.classList.remove("ok", "bad", "rv"); cell.dataset.seed = seed; var oc = cell.querySelector("canvas.rvc"); if (oc) oc.remove(); var ol = cell.querySelector(".rvl"); if (ol) ol.remove();
+    cell.classList.remove("ok", "bad", "rv", "q"); var oq = cell.querySelector(".imq"); if (oq) oq.remove(); cell.dataset.seed = seed; var oc = cell.querySelector("canvas.rvc"); if (oc) oc.remove(); var ol = cell.querySelector(".rvl"); if (ol) ol.remove();
     var old = cell.querySelector("img"); if (old) old.remove(); var og = cell.querySelector(".im-cf"); if (og) og.remove();
     cell.style.setProperty("--ar", AR(st.s)[0] + "/" + AR(st.s)[1]);
     var ver = (cell._ver = (cell._ver || 0) + 1), stEl = cell.querySelector(".st");
@@ -210,14 +256,17 @@
     function fail(msg, retry, wait) {
       clearTimeout(tm); clearInterval(pt); if (cell._ver !== ver) return;
       try { console.warn("[img]", msg) } catch (e) { }
-      if (/4006|daily free allocation|neuron/i.test(msg)) retry = false;
+      if (/4006|daily free allocation|neuron/i.test(msg)) { retry = false; qset() }
       if (retry && attempt < 2) { stEl.textContent = wait ? "BUSY · WAITING…" : "RETRYING…"; setTimeout(function () { if (cell._ver === ver) load(cell, id, seed, attempt + 1) }, wait || 2000); return }
-      cell.classList.add("bad"); stEl.textContent = (/4006|daily free allocation|neuron/i.test(msg) ? "DAILY IMAGE QUOTA USED UP · RESETS AT 03:30 TEHRAN" : /429/.test(msg) ? "TOO MANY REQUESTS · WAIT A MOMENT, THEN TAP ↻" : /501/.test(msg) ? "IMAGE SERVICE NOT ENABLED" : "FAILED · TAP ↻ TO TRY AGAIN" + (msg ? " (" + String(msg).slice(0, 90) + ")" : ""));
+      if (/4006|daily free allocation|neuron/i.test(msg)) { quotaUI(cell, id, seed, st.s.prompt); return }
+      cell.classList.add("bad"); stEl.textContent = (/4006|daily free allocation|neuron/i.test(msg) ? QMSG : /429/.test(msg) ? "TOO MANY REQUESTS · WAIT A MOMENT, THEN TAP ↻" : /501/.test(msg) ? "IMAGE SERVICE NOT ENABLED" : "FAILED · TAP ↻ TO TRY AGAIN" + (msg ? " (" + String(msg).slice(0, 90) + ")" : ""));
     }
     var ck = ckey(st.s, dim0, seed);
     cget(ck, function (hit) {
       if (cell._ver !== ver) return;
       if (hit) { clearTimeout(tm); clearInterval(pt); cell._cached = true; img.src = URL.createObjectURL(hit); return }
+      if (!force && marked(ck)) { clearTimeout(tm); clearInterval(pt); cell.classList.add("bad"); stEl.textContent = "SAVED COPY WAS CLEARED BY THE BROWSER · TAP TO MAKE IT AGAIN"; return }
+      if (!force && qlock()) { clearTimeout(tm); clearInterval(pt); quotaUI(cell, id, seed, st.s.prompt); return }
       fetch(base + "/api/img", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: fullP(s2), width: dim[0], height: dim[1], seed: seed, quality: QN[qEff].toLowerCase(), engine: st.s.engine || "auto" }), signal: ctl.signal })
       .then(function (res) { if (!res.ok) { return res.text().then(function (tx) { var d = ""; try { d = JSON.parse(tx).detail || "" } catch (x) { } var err = new Error("HTTP " + res.status); err.code = res.status; err.detail = d; throw err }) } return res.blob() })
       .then(function (bl) { clearTimeout(tm); if (!bl.size || bl.type.indexOf("image") !== 0) throw new Error("bad type"); if (cell._ver === ver) { cput(ck, bl); img.src = URL.createObjectURL(bl) } })
@@ -340,7 +389,7 @@
         else API.save(b);
       });
     },
-    zoom: function (cell) { var u = cell.dataset.url; if (u && typeof W.openLightbox === "function") W.openLightbox(u) },
+    zoom: function (cell) { if (cell.classList.contains("bad")) { var c0 = root(cell); if (c0) load(cell, c0.dataset.id, +cell.dataset.seed, 0, true); return } var u = cell.dataset.url; if (u && typeof W.openLightbox === "function") W.openLightbox(u) },
     save: function (b) {
       var o = cardOf(b); if (!o) return; var cell = o.c.querySelector(".im-cell.ok"); if (!cell) { toast("Wait for the image first"); return }
       var u = cell.dataset.url; toast("Preparing full-size image…");
