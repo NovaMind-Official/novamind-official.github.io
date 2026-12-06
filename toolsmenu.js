@@ -61,6 +61,7 @@
       out.push({ n: n, s: ((t.querySelector(".tt-s") || {}).textContent || "").trim(), g: g, c: mm ? mm[1].trim() : "#E8C468", i: ic ? ic.innerHTML : "", el: t });
     });
     if (!seen["Image Studio"]) out.unshift({ n: "Image Studio", s: "Engine · size · quality · prompt", g: "Create", c: "#E8C468", i: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/><path d="M17.5 3.5v3M16 5h3" stroke-width="1.6"/></svg>', el: { click: function () { if (W.PHR_IMG && W.PHR_IMG.openStudio) W.PHR_IMG.openStudio() } } });
+    if (!seen["Agent Studio"]) out.unshift({ n: "Agent Studio", s: "Plan · crew · skills · goals · apps", g: "Create", c: "#E8C468", i: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.6 3-6 7-6s7 2.4 7 6"/><path d="M19 3v4M17 5h4"/></svg>', el: { click: function () { if (W.PHR_AP && W.PHR_AP.open) W.PHR_AP.open() } } });
     return out;
   }
   function card(t, small) {
