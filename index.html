@@ -2610,8 +2610,11 @@ function licenseAuthHeader(){
   const t=localStorage.getItem("phraortes_license");
   return t?{Authorization:"Bearer "+t}:{};
 }
-const GOOGLE_CLIENT_ID="961077952714-d1ba3ls025vrqou4hfr3jgvtdltsqh55.apps.googleusercontent.com";
-const REDIRECT_URI="https://novamind-official.github.io/";
+const GOOGLE_CLIENT_OLD="961077952714-d1ba3ls025vrqou4hfr3jgvtdltsqh55.apps.googleusercontent.com";
+const GOOGLE_CLIENT_NEW="961077952714-uekb0hra9gdlchnt371c6kqpal9dsl11.apps.googleusercontent.com";
+const _gNew=location.hostname==="novamind-official.github.io";
+const GOOGLE_CLIENT_ID=_gNew?GOOGLE_CLIENT_NEW:GOOGLE_CLIENT_OLD;
+const REDIRECT_URI=_gNew?"https://novamind-official.github.io/":location.origin+"/";
 const ALL_CORES=["2.4","2.5","2.6","2.7"];
 const PLAN_CFG={free:{name:"Free",msgLimit:25,advSlots:0,images:0,models:ALL_CORES},starter:{name:"Plus",msgLimit:null,advSlots:150,images:30,models:ALL_CORES},pro:{name:"Pro",msgLimit:null,advSlots:500,images:120,models:ALL_CORES},ultimate:{name:"Max",msgLimit:null,advSlots:null,images:null,models:ALL_CORES}};
 /* Daily message caps per core and plan (null/missing = no daily cap). Every core is open to every plan; the bigger the plan, the bigger the cap.
