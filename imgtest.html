@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Image server test</title>
+<body style="font:15px/1.5 -apple-system,system-ui;background:#0b0d18;color:#eee;padding:18px"><h2>Image server test</h2><button id=b style="font:600 16px inherit;padding:12px 20px;border-radius:12px;border:0;background:#e8c468">Run test</button><pre id=o style="white-space:pre-wrap;margin-top:14px"></pre>
+<script>
+var B="https://phraortes-api.esmaeilimatin20.workers.dev",o=document.getElementById('o');function L(s){o.textContent+=s+"\n"}
+async function T(name,body){var t=performance.now();try{var r=await fetch(B+"/api/img",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});var ty=r.headers.get("content-type"),m=r.headers.get("x-img-model");var tx=ty&&ty.indexOf("image")==0?("image "+(await r.blob()).size+" bytes"):(await r.text()).slice(0,300);L("["+name+"] HTTP "+r.status+" · "+ty+" · "+(m||"")+" · "+Math.round(performance.now()-t)+"ms\n   "+tx)}catch(e){L("["+name+"] NETWORK ERROR: "+e.message+" · "+Math.round(performance.now()-t)+"ms")}}
+document.getElementById('b').onclick=async function(){o.textContent="";L("page origin: "+location.origin);
+ await T("small 512 flux",{prompt:"a red apple on a table",width:512,height:512,quality:"standard",engine:"flux"});
+ await T("1024 auto",{prompt:"a young man on a London street, golden hour",width:1024,height:1024,quality:"hd",engine:"auto"});
+ await T("2048x1360 ultra",{prompt:"a young man on a London street, golden hour",width:2048,height:1360,quality:"ultra",engine:"auto"});L("done")}
+</script>

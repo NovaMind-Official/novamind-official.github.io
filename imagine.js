@@ -261,7 +261,7 @@
       if (/4006|daily free allocation|neuron/i.test(msg)) { retry = false; qset() }
       if (retry && attempt < 2) { stEl.textContent = wait ? "BUSY · WAITING…" : "RETRYING…"; setTimeout(function () { if (cell._ver === ver) load(cell, id, seed, attempt + 1) }, wait || 2000); return }
       if (/4006|daily free allocation|neuron/i.test(msg)) { quotaUI(cell, id, seed, st.s.prompt); return }
-      cell.classList.add("bad"); stEl.textContent = (/4006|daily free allocation|neuron/i.test(msg) ? QMSG : /429/.test(msg) ? "TOO MANY REQUESTS · WAIT A MOMENT, THEN TAP ↻" : /501/.test(msg) ? "IMAGE SERVICE NOT ENABLED" : "FAILED · TAP ↻ TO TRY AGAIN" + (msg ? " (" + String(msg).slice(0, 90) + ")" : ""));
+      cell.classList.add("bad"); stEl.textContent = (/4006|daily free allocation|neuron/i.test(msg) ? QMSG : /429/.test(msg) ? "TOO MANY REQUESTS · WAIT A MOMENT, THEN TAP ↻" : /501/.test(msg) ? "IMAGE SERVICE NOT ENABLED" : /load failed|failed to fetch|networkerror|^network|abort/i.test(msg) ? "CAN'T REACH THE IMAGE SERVER · CHECK YOUR CONNECTION OR VPN, THEN TAP ↻" : /HTTP 5\d\d/.test(msg) ? "THE IMAGE SERVER HAD A PROBLEM · TAP ↻ IN A MINUTE" : "FAILED · TAP ↻ TO TRY AGAIN" + (msg ? " (" + String(msg).slice(0, 90) + ")" : ""));
     }
     var ck = ckey(st.s, dim0, seed);
     cget(ck, function (hit) {
