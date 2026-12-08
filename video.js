@@ -415,22 +415,28 @@
   async function libSave(rec) { try { await lib("put", rec); var all = (await lib("list")).sort(function (a, b) { return b.t - a.t }); for (var i = 4; i < all.length; i++) await lib("del", all[i].id) } catch (e) { } }
 
   /* ───────────── UI ───────────── */
-  var UI = { open: false, prompt: "", style: "cinematic", fmt: "9:16", len: 20, music: true, photos: false, busy: false, stage: "", pct: 0, err: "", res: null, items: [], cancel: null };
+  var UI = { cid: null, open: false, prompt: "", style: "cinematic", fmt: "9:16", len: 20, music: true, photos: false, busy: false, stage: "", pct: 0, err: "", res: null, items: [], cancel: null };
   function css() {
     if (D.getElementById("vsx-css")) return; var s = D.createElement("style"); s.id = "vsx-css";
     s.textContent = "#vsx{position:fixed;inset:0;z-index:100002;display:none;flex-direction:column;background:rgba(5,6,12,.98);color:#f4efe0;font-family:'Space Grotesk','Vazirmatn',-apple-system,system-ui,sans-serif}#vsx.on{display:flex}#vsx *{box-sizing:border-box}" +
       "#vsx .hd{display:flex;align-items:center;gap:10px;padding:calc(14px + env(safe-area-inset-top)) 16px 8px}#vsx .hd b{font:700 18px 'Space Grotesk',sans-serif;letter-spacing:-.02em;flex:1}#vsx .hd em{font:600 10px 'Space Mono',ui-monospace,monospace;color:#8c7a3c;letter-spacing:.14em;font-style:normal}" +
       "#vsx .x{width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:#fff;font-size:18px;cursor:pointer}#vsx .bd{flex:1;overflow-y:auto;padding:6px 16px calc(34px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}" +
-      "#vsx .cd{background:linear-gradient(180deg,#120f07,#0c0a06);border:1px solid rgba(232,196,104,.2);border-radius:18px;padding:14px;margin-bottom:12px}#vsx .mn{font:700 10px 'Space Mono',ui-monospace,monospace;letter-spacing:.14em;color:#8c7a3c;text-transform:uppercase;margin-bottom:6px}" +
+      "#vsx .cd{background:linear-gradient(170deg,#12142b,#0b0c1a);border:1px solid rgba(255,255,255,.09);border-radius:22px;padding:14px;margin-bottom:12px}#vsx .mn{font:700 10px 'Space Mono',ui-monospace,monospace;letter-spacing:.14em;color:#8f8ba6;text-transform:uppercase;margin-bottom:6px}" +
       "#vsx textarea{width:100%;min-height:92px;resize:vertical;background:#0a0d1f;border:1px solid #243366;border-radius:14px;color:#fff;padding:12px 14px;font:500 15.5px inherit;outline:0;-webkit-user-select:text;user-select:text}" +
-      "#vsx .seg{display:flex;border:1px solid #3a3013;border-radius:99px;overflow:hidden;margin:2px 0 10px}#vsx .seg button{flex:1;padding:9px 4px;background:none;border:0;color:#a9a58f;font:650 12.5px inherit;cursor:pointer;white-space:nowrap}#vsx .seg button.on{background:#e8c468;color:#1a1405}" +
+      "#vsx .seg{display:flex;border:1px solid rgba(255,255,255,.12);border-radius:99px;overflow:hidden;margin:2px 0 10px}#vsx .seg button{flex:1;padding:9px 4px;background:none;border:0;color:#a9a58f;font:650 12.5px inherit;cursor:pointer;white-space:nowrap}#vsx .seg button.on{background:#f4f1ea;color:#12131f}" +
       "#vsx .sty{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-bottom:12px}#vsx .sty button{border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:0;background:#0a0d1f;color:#fff;font:650 12.5px inherit;cursor:pointer;overflow:hidden;text-align:left}#vsx .sty button i{display:block;height:44px}#vsx .sty button span{display:block;padding:7px 9px}#vsx .sty button.on{border-color:#e8c468;box-shadow:0 0 0 1px #e8c468}" +
-      "#vsx .tg{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;font-size:13.5px;border-top:1px solid #1d1808}#vsx .tg small{display:block;color:#8d8670;font-size:11.5px;margin-top:2px}#vsx .sw{flex:none;width:44px;height:26px;border-radius:99px;background:#2a2512;border:0;position:relative;cursor:pointer}#vsx .sw::after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#8d8670;transition:all .2s}#vsx .sw.on{background:#e8c468}#vsx .sw.on::after{left:21px;background:#1a1405}" +
-      "#vsx .bt{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:99px;padding:12px 20px;font:700 14px inherit;cursor:pointer;border:1px solid rgba(232,196,104,.4);background:none;color:#e8c468;margin:4px 6px 4px 0}#vsx .bt.g{background:linear-gradient(180deg,#f0d27a,#d9ab3c);color:#1a1405;border:0;width:100%;padding:14px}#vsx .bt.s{padding:9px 15px;font-size:12.5px}" +
+      "#vsx .tg{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;font-size:13.5px;border-top:1px solid rgba(255,255,255,.07)}#vsx .tg small{display:block;color:#8d8670;font-size:11.5px;margin-top:2px}#vsx .sw{flex:none;width:44px;height:26px;border-radius:99px;background:#2a2512;border:0;position:relative;cursor:pointer}#vsx .sw::after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#8d8670;transition:all .2s}#vsx .sw.on{background:#e8c468}#vsx .sw.on::after{left:21px;background:#1a1405}" +
+      "#vsx .bt{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:99px;padding:12px 20px;font:700 14px inherit;cursor:pointer;border:0;background:rgba(255,255,255,.09);color:#ebe8f7;margin:4px 6px 4px 0}#vsx .bt.g{background:linear-gradient(180deg,#f0d27a,#d9ab3c);color:#1a1405;border:0;width:100%;padding:14px}#vsx .bt.s{padding:9px 15px;font-size:12.5px}" +
       "#vsx .bar{height:7px;border-radius:7px;background:#1d1808;overflow:hidden;margin:10px 0 4px}#vsx .bar i{display:block;height:100%;background:linear-gradient(90deg,#e8c468,#b88a2a);border-radius:7px;transition:width .25s}#vsx .pv{display:block;margin:0 auto 6px;max-width:100%;max-height:52vh;border-radius:14px;background:#000;box-shadow:0 20px 50px -20px #000}" +
       "#vsx video{display:block;margin:0 auto 8px;max-width:100%;max-height:60vh;border-radius:14px;background:#000}#vsx .er{color:#ff9f9f;font-size:13px;margin:6px 0}#vsx .lb{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}#vsx .lb button{flex:none;width:92px;border:1px solid #2a2512;border-radius:12px;padding:0;background:#0a0d1f;overflow:hidden;cursor:pointer}#vsx .lb img{display:block;width:100%;height:120px;object-fit:cover}#vsx .lb span{display:block;font-size:10.5px;color:#a9a58f;padding:5px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
       "#vsx .ch{display:inline-block;border:1px solid rgba(232,196,104,.25);border-radius:99px;padding:6px 12px;margin:3px 4px 3px 0;color:#e8c468;font-size:12.5px;cursor:pointer;background:#120f07}#vsx .nt{font-size:12px;color:#8d8670;line-height:1.5;margin-top:8px}" +
-      ".vsx-card{border:1px solid rgba(232,196,104,.3);border-radius:16px;padding:12px 14px;background:linear-gradient(180deg,#120f07,#0c0a06);display:flex;gap:12px;align-items:center;max-width:420px}.vsx-card b{display:block;font-size:14px}.vsx-card small{color:#a9a58f}.vsx-card button{margin-left:auto;border:0;border-radius:99px;padding:9px 14px;background:#e8c468;color:#1a1405;font:700 12.5px inherit;cursor:pointer}";
+      ".vsx-card{position:relative;max-width:360px;border-radius:24px;overflow:hidden;border:1px solid rgba(255,255,255,.09);background:linear-gradient(170deg,#12142b,#0b0c1a);box-shadow:0 18px 50px -18px rgba(0,0,0,.7);padding:8px;margin:6px 0;color:#f4f1ea;font-family:-apple-system,system-ui,sans-serif;direction:ltr;text-align:left}" +
+      ".vsx-card .vt{position:relative;border-radius:18px;overflow:hidden;aspect-ratio:9/11;background:radial-gradient(120% 90% at 30% 20%,#5b3fa8,transparent 55%),radial-gradient(100% 80% at 80% 85%,#e0708a,transparent 55%),#10132b;display:flex;align-items:flex-end;cursor:pointer}" +
+      ".vsx-card .vt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.vsx-card .vt::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.16) 50%,transparent 70%);animation:vxsh 2.2s linear infinite}.vsx-card.ok .vt::after{display:none}@keyframes vxsh{from{transform:translateX(-60%)}to{transform:translateX(60%)}}" +
+      ".vsx-card .cp{position:relative;z-index:2;display:flex;align-items:center;gap:8px;padding:14px;font-size:13.5px;text-shadow:0 1px 10px rgba(0,0,0,.45);width:100%}.vsx-card .cp i{flex:none;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 12px #fff;animation:vxbl 1.4s ease-in-out infinite}@keyframes vxbl{50%{opacity:.35}}.vsx-card .cp u{margin-left:auto;text-decoration:none;opacity:.85}" +
+      ".vsx-card .pl{position:absolute;left:50%;top:50%;z-index:2;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(10,10,22,.5);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.3);display:none;place-items:center}.vsx-card.ok .pl{display:grid}.vsx-card .pl::after{content:'';border-left:15px solid #fff;border-top:10px solid transparent;border-bottom:10px solid transparent;margin-left:4px}" +
+      ".vsx-card .ac{display:flex;justify-content:center;gap:6px;padding:10px 4px 6px}.vsx-card .ac button{border:0;border-radius:99px;padding:9px 16px;background:rgba(255,255,255,.07);color:#ebe8f7;font:600 12.5px/1 -apple-system,system-ui,sans-serif;cursor:pointer}.vsx-card .ac button:first-child{background:rgba(255,255,255,.14)}" +
+      ".vsx-card .er{display:none;padding:14px 14px 16px 62px;position:relative}.vsx-card.bad .er{display:block}.vsx-card.bad .vt,.vsx-card.bad .ac{display:none}.vsx-card .er::before{content:'✦';position:absolute;left:14px;top:14px;width:38px;height:38px;border-radius:13px;background:rgba(232,196,104,.12);color:#e8c468;display:grid;place-items:center}.vsx-card .er b{display:block;font-size:15px}.vsx-card .er span{display:block;color:#a7a3b8;font-size:13px;margin:3px 0 10px}.vsx-card .er button{border:0;border-radius:99px;padding:8px 16px;background:#e8c468;color:#1a1405;font:700 12.5px/1 -apple-system,system-ui,sans-serif}";
     D.head.appendChild(s);
   }
   function ensure() {
@@ -461,7 +467,7 @@
     var ta = D.getElementById("vs-p"), sel = ta ? ta.selectionStart : 0; el.innerHTML = h; if (ta && D.activeElement === ta) { var n = D.getElementById("vs-p"); n && n.focus() }
     var v = D.getElementById("vs-v"); if (v && UI.res && UI.res.fresh) { UI.res.fresh = false; try { v.play().catch(function () { }) } catch (e) { } }
   }
-  function setStage(s, p) { UI.stage = s; if (p != null) UI.pct = p; view() }
+  function setStage(s, p) { UI.stage = s; if (p != null) UI.pct = p; if (UI.cid) cardSet(UI.cid, 'run', { t: s.replace(/…$/, '') + '…', p: UI.pct }); view() }
   async function refreshLib() { try { UI.items = (await lib("list")).sort(function (a, b) { return b.t - a.t }) } catch (e) { UI.items = [] } }
   var SEED = 1;
   async function make(auto) {
@@ -478,16 +484,17 @@
         for (var s of imgs) { setStage("Making photo " + (++k) + " of " + imgs.length + "…", 14 + k * 8); try { s._bmp = await fetchPhoto(s.image, sz, o.seed + k) } catch (e) { s.bg = "gradient" } if (!UI.busy) return }
         script.scenes.forEach(function (s) { if (s.bg === "image" && !s._bmp) s.bg = "gradient" })
       }
-      setStage("Recording…", 30); hook.prog = function (f) { UI.pct = 30 + f * 68; var b = D.querySelector("#vsx .bar i"); if (b) b.style.width = Math.round(UI.pct) + "%"; var m = D.querySelector("#vsx .mn"); if (m) m.textContent = "Recording… " + Math.round(f * 100) + "%" };
+      setStage("Recording…", 30); hook.prog = function (f) { UI.pct = 30 + f * 68; var b = D.querySelector("#vsx .bar i"); if (b) b.style.width = Math.round(UI.pct) + "%"; var m = D.querySelector("#vsx .mn"); if (m) m.textContent = "Recording… " + Math.round(f * 100) + "%"; if (UI.cid) cardSet(UI.cid, "run", { t: "Recording…", p: UI.pct }) };
       UI.cancel = function () { if (hook.cancel) hook.cancel() };
       var r = await produce(script, o, cv, hook); UI.cancel = null; if (!UI.busy) return;
       if (!r) { UI.busy = false; view(); return }
       var rec = { id: "v" + Date.now().toString(36), t: Date.now(), title: script.title || str(prompt, 40), poster: r.poster, blob: r.blob, ext: r.ext, mime: r.mime };
-      UI.res = { title: rec.title, poster: r.poster, url: r.blob ? URL.createObjectURL(r.blob) : "", blob: r.blob, ext: r.ext, mime: r.mime, fresh: true, id: rec.id };
+      UI.res = { title: rec.title, poster: r.poster, url: r.blob ? URL.createObjectURL(r.blob) : "", blob: r.blob, ext: r.ext, mime: r.mime, fresh: true, id: rec.id, cid: UI.cid };
+      if (UI.cid) cardSet(UI.cid, 'ok', { title: rec.title, poster: r.poster });
       if (r.interrupted) UI.err = "The screen was hidden while recording, so parts of the video may be frozen. Run it again and keep the screen open.";
       if (r.blob) await libSave(rec);
-      if (W.PHR_VIDEO && W.PHR_VIDEO._done) W.PHR_VIDEO._done(UI.res);
-    } catch (e) { UI.err = "Couldn't finish the video: " + str(e && e.message || e, 120) }
+      if (false) 0;
+    } catch (e) { UI.err = "Couldn't finish the video: " + str(e && e.message || e, 120); if (UI.cid) cardSet(UI.cid, "bad", { t: "Something went wrong while recording. Your idea is kept." }) }
     UI.busy = false; UI.cancel = null; await refreshLib(); view();
   }
   function download() {
@@ -513,16 +520,32 @@
     if (a === "play") { var it = UI.items.filter(function (x) { return x.id === b.dataset.id })[0]; if (it) { UI.res = { title: it.title, poster: it.poster, url: URL.createObjectURL(it.blob), blob: it.blob, ext: it.ext, mime: it.mime, fresh: true, id: it.id }; view() } return }
   }
   async function open(prompt, auto) {
-    ensure(); UI.open = true; if (prompt) UI.prompt = prompt; try { if (W.closeToolsMenu) W.closeToolsMenu() } catch (e) { } await refreshLib(); view(); if (auto && prompt && !UI.busy) setTimeout(function () { make(true) }, 80)
+    if (!auto && !prompt) UI.cid = null; ensure(); UI.open = true; if (prompt) UI.prompt = prompt; try { if (W.closeToolsMenu) W.closeToolsMenu() } catch (e) { } await refreshLib(); view(); if (auto && prompt && !UI.busy) setTimeout(function () { make(true) }, 80)
   }
   /* chat: a compact card in the assistant bubble; the studio opens and starts at once */
-  function cardHtml(clean) { return '<div class="vsx-card" data-vp="' + esc(clean) + '"><div><b>Video</b><small>' + esc(str(clean, 70)) + '</small></div><button type="button" data-vo="1">Open</button></div>' }
+  var CARDS = {};
+  function cardHtml(clean, cid) { return '<div class="vsx-card" data-vp="' + esc(clean) + '" data-cid="' + cid + '"><div class="vt" data-vo="1"><img alt="" style="display:none"><span class="pl"></span><div class="cp"><i></i><span>Preparing…</span><u></u></div></div><div class="er"><b></b><span></span><button type="button" data-vo="1">Try again</button></div><div class="ac"><button type="button" data-vo="1">Watch</button><button type="button" data-vs="1">Save</button></div></div>' }
+  function cardSet(cid, st, o) {
+    D.querySelectorAll('.vsx-card[data-cid="' + cid + '"]').forEach(function (c) {
+      c.classList.remove("ok", "bad"); if (st === "ok") c.classList.add("ok"); if (st === "bad") c.classList.add("bad");
+      var sp = c.querySelector(".cp span"), u = c.querySelector(".cp u"), im = c.querySelector(".vt img");
+      if (st === "run") { if (sp) sp.textContent = o.t; if (u) u.textContent = o.p != null ? Math.round(o.p) + "%" : "" }
+      if (st === "ok") { if (sp) sp.textContent = o.title || "Ready"; if (u) u.textContent = ""; if (im && o.poster) { im.src = o.poster; im.style.display = "block" } var dot = c.querySelector(".cp i"); if (dot) dot.style.display = "none" }
+      if (st === "bad") { var b = c.querySelector(".er b"), d = c.querySelector(".er span"); if (b) b.textContent = "Couldn't finish the video"; if (d) d.textContent = o.t || "Something went wrong. Your idea is kept." }
+    })
+  }
   function fromChat(aiId, txt, chat, dispHtml, idx) {
     var clean = String(txt || "").replace(/^\/video\s*/i, "").trim(); css();
-    var html = cardHtml(clean), raw = "[Video] " + clean;
+    var cid = "c" + Date.now().toString(36), html = cardHtml(clean, cid), raw = "[Video] " + clean; CARDS[cid] = 1;
     try { if (typeof W.finishTurn === "function") W.finishTurn(aiId, html, raw, chat, dispHtml, txt, idx); else { var el = D.getElementById(aiId); if (el) el.innerHTML = html } } catch (e) { var el2 = D.getElementById(aiId); if (el2) el2.innerHTML = html }
-    open(clean, true);
+    UI.cid = cid; open(clean, true);
   }
-  D.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest(".vsx-card [data-vo]"); if (!b) return; var c = b.closest(".vsx-card"); open(c ? c.getAttribute("data-vp") : "", false) });
+  D.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest(".vsx-card [data-vo],.vsx-card [data-vs]"); if (!t) return; var c = t.closest(".vsx-card");
+    if (t.hasAttribute("data-vs")) { var r = UI.res && UI.res.cid === c.getAttribute("data-cid") ? UI.res : null; if (r) { UI.res = r; download() } else open(c.getAttribute("data-vp"), false); return }
+    if (c.classList.contains("bad")) { UI.cid = c.getAttribute("data-cid"); open(c.getAttribute("data-vp"), true); return }
+    if (UI.res && UI.res.cid === c.getAttribute("data-cid") && c.classList.contains("ok")) { UI.open = true; ensure(); view(); return }
+    open(c.getAttribute("data-vp"), false)
+  });
   W.PHR_VIDEO = { open: open, fromChat: fromChat, engine: { Engine: Engine, produce: produce, sanitize: sanitize, fallbackScript: fallbackScript, writeScript: writeScript, STYLES: STYLES, pickMime: pickMime } };
 })();

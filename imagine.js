@@ -74,6 +74,28 @@
       ".im-edit.on{display:block}",
       ".im-edit textarea{width:100%;box-sizing:border-box;min-height:84px;border-radius:12px;border:1px solid rgba(232,196,104,.3);background:rgba(0,0,0,.35);color:#f3e9cc;padding:10px 12px;font:13px/1.5 -apple-system,system-ui,sans-serif;resize:vertical}",
       ".im-edit button{margin-top:8px;border:0;border-radius:12px;padding:10px 16px;background:#E8C468;color:#1a1306;font:700 12.5px/1 -apple-system,system-ui,sans-serif}",
+      /* ── Design A · Aurora glass ── */
+      ".im-card{border:1px solid rgba(255,255,255,.09);background:linear-gradient(170deg,#12142b,#0b0c1a);border-radius:24px;box-shadow:0 18px 50px -18px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.06)}",
+      ".im-top{display:none}",
+      ".im-grid{padding:8px;gap:8px}.im-cell{border-radius:18px;background:#10132b}",
+      ".im-cell .aur{background:#10132b}.im-cell .aur i{background:radial-gradient(#7a5cff,transparent 70%);opacity:.8}.im-cell .aur i:nth-child(2){background:radial-gradient(#ee6f95,transparent 70%)}.im-cell .aur i:nth-child(3){background:radial-gradient(#3da9ff,transparent 70%)}",
+      ".im-cell .rvl{background:linear-gradient(90deg,transparent,#fff,transparent);box-shadow:0 0 22px 6px rgba(190,170,255,.5)}",
+      ".im-cell .pc{left:auto;top:auto;right:14px;bottom:12px;width:auto;height:auto;margin:0;font:600 12.5px -apple-system,system-ui,sans-serif;color:rgba(255,255,255,.85)}.im-cell .pc svg{display:none}",
+      ".im-cell .st{left:14px;right:70px;bottom:12px;text-align:left;font:500 13.5px/1.2 -apple-system,system-ui,sans-serif;letter-spacing:0;color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.45);display:flex;align-items:center;gap:8px}",
+      ".im-cell .st::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 12px #fff;animation:imbl 1.4s ease-in-out infinite}@keyframes imbl{50%{opacity:.35}}",
+      ".im-cell.ok .st{display:none}",
+      ".im-cell.bad{aspect-ratio:auto!important;cursor:pointer;background:transparent;border:0;padding:14px 14px 14px 66px;min-height:86px}",
+      ".im-cell.bad>img,.im-cell.bad>.sh,.im-cell.bad>.aur,.im-cell.bad>.pc,.im-cell.bad>canvas.rvc,.im-cell.bad>.rvl{display:none!important}",
+      ".im-cell.bad::before{content:'✦';position:absolute;left:14px;top:14px;width:38px;height:38px;border-radius:13px;background:rgba(232,196,104,.12);color:#e8c468;display:grid;place-items:center;font-size:16px}",
+      ".im-cell.bad .st{position:static;display:block;color:#a7a3b8;text-shadow:none;font:inherit}.im-cell.bad .st::before{display:none}",
+      ".im-cell.bad .st b{display:block;color:#f4f1ea;font:600 15px/1.3 -apple-system,system-ui,sans-serif}.im-cell.bad .st span{display:block;font:400 13px/1.45 -apple-system,system-ui,sans-serif;margin:3px 0 11px}",
+      ".im-cell.bad .st em{font-style:normal;display:inline-block;padding:8px 16px;border-radius:99px;background:#e8c468;color:#1a1405;font:700 12.5px/1 -apple-system,system-ui,sans-serif}",
+      ".im-card:has(.im-cell.bad) .im-acts:not(.im-more2){display:none}",
+      ".im-acts{justify-content:center;padding:4px 8px 12px}",
+      ".im-acts button{border:0;background:rgba(255,255,255,.07);color:#ebe8f7;border-radius:99px;padding:9px 15px;font:600 12.5px/1 -apple-system,system-ui,sans-serif}",
+      ".im-acts button:first-child{background:rgba(255,255,255,.14)}",
+      ".im-chips button{border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#d8d4ea}.im-chips button.on{background:#f4f1ea;color:#12131f;border-color:#f4f1ea}",
+      ".im-edit textarea,.im-cu input{border-color:rgba(255,255,255,.14);background:rgba(0,0,0,.3)}",
       "body.light-theme .im-card{background:linear-gradient(180deg,#fbf8f0,#f3eddd);border-color:rgba(160,120,30,.35)}",
       "body.light-theme .im-chips button,body.light-theme .im-acts button{color:#6b5217;background:rgba(160,120,30,.08)}",
       "body.light-theme .im-chips button.on{color:#1a1306}"
@@ -118,7 +140,7 @@
     return items.map(function (k) { return '<button type="button" class="' + (k[0] === cur ? "on" : "") + '" data-k="' + kind + '" data-v="' + esc(k[0]) + '" onclick="PHR_IMG.pick(this)">' + esc(k[1]) + "</button>" }).join("");
   }
   function cellHTML(id, seed, s) {
-    return '<div class="im-cell" data-seed="' + seed + '" data-try="0" style="--ar:' + AR(s)[0] + "/" + AR(s)[1] + '" onclick="PHR_IMG.zoom(this)"><div class="sh"></div><div class="aur"><b><i></i><i></i><i></i></b></div><div class="pc"><svg viewBox="0 0 74 74"><circle cx="37" cy="37" r="32" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="3"/><circle class="pr" cx="37" cy="37" r="32" fill="none" stroke="#e8c468" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 201"/></svg><span>0%</span></div><div class="st">PREPARING…</div></div>';
+    return '<div class="im-cell" data-seed="' + seed + '" data-try="0" style="--ar:' + AR(s)[0] + "/" + AR(s)[1] + '" onclick="PHR_IMG.zoom(this)"><div class="sh"></div><div class="aur"><b><i></i><i></i><i></i></b></div><div class="pc"><svg viewBox="0 0 74 74"><circle cx="37" cy="37" r="32" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="3"/><circle class="pr" cx="37" cy="37" r="32" fill="none" stroke="#e8c468" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 201"/></svg><span>0%</span></div><div class="st">Preparing…</div></div>';
   }
 
   function skey(src) { var t = String(src || ""), h1 = 2166136261, h2 = 5381, i; for (i = 0; i < t.length; i++) { h1 ^= t.charCodeAt(i); h1 = Math.imul(h1, 16777619); h2 = (Math.imul(h2, 33) ^ t.charCodeAt(i)) | 0 } return "phr_im_" + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + t.length }
@@ -127,7 +149,7 @@
   function html(src) {
     css();
     var j = parse(src);
-    if (!j) return '<div class="im-card"><div class="im-top"><span>✦ IMAGE</span><em>composing prompt…</em></div><div class="im-grid"><div class="im-cell" style="--ar:1"><div class="sh"></div><div class="st">WRITING THE PROMPT…</div></div></div><div style="height:12px"></div></div>';
+    if (!j) return '<div class="im-card"><div class="im-top"><span>✦ IMAGE</span><em>composing prompt…</em></div><div class="im-grid"><div class="im-cell" style="--ar:1"><div class="sh"></div><div class="st">Writing the prompt…</div></div></div><div style="height:12px"></div></div>';
     var sk = skey(src), sv = saved(sk), s = sv && sv.s && sv.s.prompt ? sv.s : norm(j), id = "im" + (++uid) + "_" + Date.now().toString(36);
     ST[id] = { s: s, seeds: sv && sv.seeds && sv.seeds.length ? sv.seeds.slice(0, 4) : [s.seed], n: 1, k: sk, passive: !!(sv && sv.t && Date.now() - sv.t > 180000) };
     setTimeout(function () { paintAll(id) }, 30);
@@ -211,6 +233,15 @@
       try { var rq = db.transaction("i").objectStore("i").openCursor(); rq.onsuccess = function (e) { var c = e.target.result; if (c) { var v = c.value; if (v && v.ab) out.push([v.t || 0, v]); c.continue() } else { out.sort(function (a, b) { return b[0] - a[0] }); cb(out.slice(0, n).map(function (a) { try { return URL.createObjectURL(new Blob([a[1].ab], { type: a[1].ty || "image/png" })) } catch (x) { return null } }).filter(Boolean)) } }; rq.onerror = function () { cb([]) } } catch (e) { cb([]) }
     });
   }
+  function erHTML(t, d, b) { return "<b>" + esc(t) + "</b><span>" + esc(d) + "</span><em>" + esc(b || "Try again") + "</em>" }
+  function badHTML(msg) {
+    msg = String(msg || "");
+    if (/429/.test(msg)) return erHTML("Lots of requests right now", "Give it a moment, then try again.");
+    if (/501/.test(msg)) return erHTML("Image creation isn't switched on", "The image service isn't enabled for this app yet.");
+    if (/load failed|failed to fetch|networkerror|^network|abort/i.test(msg)) return erHTML("Couldn't reach the image server", "Check your connection or VPN. Nothing was used from your quota.");
+    if (/HTTP 5\d\d/.test(msg)) return erHTML("The image server hit a problem", "That one's on our side. Try again in a minute.");
+    return erHTML("Couldn't create this image", "Something went wrong while making it. Your prompt is kept.")
+  }
   function quotaUI(cell, id, seed, prompt) {
     if (!D.getElementById("im-qcss")) { var sty = D.createElement("style"); sty.id = "im-qcss"; sty.textContent =
       ".im-cell.q{aspect-ratio:auto!important;height:auto!important;display:block;overflow:hidden}.im-cell.q>img,.im-cell.q>.sh,.im-cell.q>.aur,.im-cell.q>.st,.im-cell.q>.pc{display:none!important}" +
@@ -244,10 +275,10 @@
     var old = cell.querySelector("img"); if (old) old.remove(); var og = cell.querySelector(".im-cf"); if (og) og.remove();
     cell.style.setProperty("--ar", AR(st.s)[0] + "/" + AR(st.s)[1]);
     var ver = (cell._ver = (cell._ver || 0) + 1), stEl = cell.querySelector(".st");
-    stEl.textContent = attempt ? (attempt === 1 ? "RETRYING…" : "ONE MORE TRY…") : "PREPARING…";
+    stEl.textContent = attempt ? (attempt === 1 ? "Retrying…" : "One more try…") : "Preparing…";
     var pcEl = cell.querySelector(".pc span"), prEl = cell.querySelector(".pr"), t0 = performance.now(), pv = 0;
     function setP(v) { pv = v; if (pcEl) pcEl.textContent = Math.round(v) + "%"; if (prEl) prEl.setAttribute("stroke-dasharray", (v / 100 * 201) + " 201") }
-    var pt = setInterval(function () { if (cell._ver !== ver || cell.classList.contains("rv")) return clearInterval(pt); var t = (performance.now() - t0) / 1000; setP(Math.min(88, 88 * (1 - Math.exp(-t / 9)))); if (t > 6) stEl.textContent = "ADDING DETAIL…" }, 120); setP(0);
+    var pt = setInterval(function () { if (cell._ver !== ver || cell.classList.contains("rv")) return clearInterval(pt); var t = (performance.now() - t0) / 1000; setP(Math.min(88, 88 * (1 - Math.exp(-t / 9)))); if (t > 6) stEl.textContent = "Adding detail…" }, 120); setP(0);
     var img = new Image(); img.alt = st.s.prompt; img.decoding = "async";
     img.onload = function () { if (cell._ver !== ver) return; clearInterval(pt); if (cell._cached) { cell._cached = false; cell.classList.add("ok"); cell.dataset.url = img.src; return } reveal(cell, img, ver, setP, stEl, function () { if (cell._ver !== ver) return; cell.classList.add("ok"); cell.dataset.url = img.src }) };
     img.onerror = function () { fail("image could not be read", true) };
@@ -259,16 +290,16 @@
       clearTimeout(tm); clearInterval(pt); if (cell._ver !== ver) return;
       try { console.warn("[img]", msg) } catch (e) { }
       if (/4006|daily free allocation|neuron/i.test(msg)) { retry = false; qset() }
-      if (retry && attempt < 2) { stEl.textContent = wait ? "BUSY · WAITING…" : "RETRYING…"; setTimeout(function () { if (cell._ver === ver) load(cell, id, seed, attempt + 1) }, wait || 2000); return }
+      if (retry && attempt < 2) { stEl.textContent = wait ? "Busy · waiting…" : "Retrying…"; setTimeout(function () { if (cell._ver === ver) load(cell, id, seed, attempt + 1) }, wait || 2000); return }
       if (/4006|daily free allocation|neuron/i.test(msg)) { quotaUI(cell, id, seed, st.s.prompt); return }
-      cell.classList.add("bad"); stEl.textContent = (/4006|daily free allocation|neuron/i.test(msg) ? QMSG : /429/.test(msg) ? "TOO MANY REQUESTS · WAIT A MOMENT, THEN TAP ↻" : /501/.test(msg) ? "IMAGE SERVICE NOT ENABLED" : /load failed|failed to fetch|networkerror|^network|abort/i.test(msg) ? "CAN'T REACH THE IMAGE SERVER · CHECK YOUR CONNECTION OR VPN, THEN TAP ↻" : /HTTP 5\d\d/.test(msg) ? "THE IMAGE SERVER HAD A PROBLEM · TAP ↻ IN A MINUTE" : "FAILED · TAP ↻ TO TRY AGAIN" + (msg ? " (" + String(msg).slice(0, 90) + ")" : ""));
+      cell.classList.add("bad"); stEl.innerHTML = badHTML(msg);
     }
     var ck = ckey(st.s, dim0, seed);
     cget(ck, function (hit) {
       if (cell._ver !== ver) return;
       if (hit) { clearTimeout(tm); clearInterval(pt); cell._cached = true; img.src = URL.createObjectURL(hit); return }
-      if (!force && st.passive) { clearTimeout(tm); clearInterval(pt); cell.classList.add("bad"); stEl.textContent = "TAP TO CREATE THIS PICTURE AGAIN"; return }
-      if (!force && marked(ck)) { clearTimeout(tm); clearInterval(pt); cell.classList.add("bad"); stEl.textContent = "SAVED COPY WAS CLEARED BY THE BROWSER · TAP TO MAKE IT AGAIN"; return }
+      if (!force && st.passive) { clearTimeout(tm); clearInterval(pt); cell.classList.add("bad"); stEl.innerHTML = erHTML("Tap to create this picture again", "It was made earlier in this chat. Making it again uses a little of your daily quota.", "Create"); return }
+      if (!force && marked(ck)) { clearTimeout(tm); clearInterval(pt); cell.classList.add("bad"); stEl.innerHTML = erHTML("This picture was cleared", "Your browser removed the saved copy. You can make it again.", "Create again"); return }
       if (!force && st.passive && qlock()) { clearTimeout(tm); clearInterval(pt); quotaUI(cell, id, seed, st.s.prompt); return }
       if (INFL[ck]) { INFL[ck].then(function (bl) { if (cell._ver === ver) { clearTimeout(tm); img.src = URL.createObjectURL(bl) } }, function () { if (cell._ver === ver) fail("network", false) }); return }
       var fp = fetch(base + "/api/img", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: fullP(s2), width: dim[0], height: dim[1], seed: seed, quality: QN[qEff].toLowerCase(), engine: st.s.engine || "auto" }), signal: ctl.signal })
