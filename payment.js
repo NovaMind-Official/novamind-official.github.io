@@ -30,7 +30,7 @@ let billing=[];try{billing=JSON.parse(localStorage.getItem("phraortes_billing")|
 const PHR_PAY={
   showUnconfigured:true,            // show methods that are not switched on yet as dimmed "Soon" tiles
   support:{telegram:"",email:""},   // optional: shows a "Need help?" link in the checkout
-  endpoints:{link:"/api/verify-link",manual:"/api/submit-manual"},
+  endpoints:{link:"/api/verify-link",manual:"/api/submit-manual",status:"/api/payment-status"},
   methods:[
     {id:"usdt",type:"crypto",label:"USDT",sub:"BEP20 · automatic",icon:"coin",enabled:true,
      networks:[{id:"bep20",label:"USDT · BEP20 (BNB Smart Chain)"}]},
@@ -169,7 +169,7 @@ const PF_BEST="usdt-trc20";
 function pfGlyph(a,sz){const g=PF_GLYPH[a]||PF_GLYPH.USDT;return `<span class="pf-gl" style="--a:${g[1]};--b:${g[2]};${sz?`width:${sz}px;height:${sz}px`:""}">${g[0]}</span>`}
 function pfEl(){let f=$pk("pk-flow");if(!f){f=document.createElement("div");f.id="pk-flow";f.className="pf";$pk("pk").appendChild(f);f.addEventListener("click",pfClick);f.addEventListener("input",pfInput)}return f}
 function pkFlowOpen(){
-  pfCss();Object.assign(PF,{step:0,src:null,busy:false,sent:false,logs:[],err:"",more:false});PK_W.sel=null;PK_W.ack=false;{const _f=$pk("pk-flow");if(_f)_f.classList.remove("show")}
+  pfCss();pfStopPoll();Object.assign(PF,{step:0,src:null,busy:false,sent:false,logs:[],err:"",more:false});PK_W.sel=null;PK_W.ack=false;{const _f=$pk("pk-flow");if(_f)_f.classList.remove("show")}
   pfEl().classList.add("show");pfRender();
 }
 function pkFlowClose(){const f=$pk("pk-flow");if(f)f.classList.remove("show");if(PK.method&&PK.method.type==="wallet"){PK.method=null;document.querySelectorAll("#pk-ms .pk-m").forEach(b=>b.classList.remove("on"));pkBtn()}}
@@ -222,12 +222,21 @@ function pfStep2(){
   <div class="pf-bar"><button class="pf-btn" id="pf-btn" data-act="send" disabled>I've sent it</button></div>`;
 }
 function pfStep3(){
-  const o=pkWOpt(),I=pkInfo(),done=PF.sent;
-  return `<div class="pf-rd"><div class="pf-ring"><svg viewBox="0 0 300 300"><circle class="r0" cx="150" cy="150" r="136"/><circle class="r1${done?" slow":""}" cx="150" cy="150" r="136"/><circle class="r2" cx="150" cy="150" r="108"/></svg><div class="pf-core">${done?PFI.clock:'<div class="pf-spin"></div>'}</div></div>
-  <h2 class="pf-h pf-c3">${done?"Transfer submitted":"Sending…"}</h2><p class="pf-s pf-c3">${done?"Your plan activates as soon as the transfer is confirmed.":"One moment."}</p>
-  <div class="pf-st">${[["Submitted",done?"ok":"act",(PF.logs[0]||{}).t||""],["Network confirming",done?"act":"",o.conf||"Waiting for the network"],["Approved and active","",`${pkEsc(I.name)} unlocks`]].map(r=>`<div class="pf-r ${r[1]}"><i>${r[1]==="ok"?PFI.check:""}</i><div><b>${r[0]}</b><small>${pkEsc(r[2])}</small></div></div>`).join("")}</div>
+  const o=pkWOpt(),I=pkInfo(),need=PF.need||0,conf=Math.min(PF.conf||0,need||PF.conf||0);
+  if(PF.fail)return `<div class="pf-rd"><div class="pf-ring"><svg viewBox="0 0 300 300"><circle class="r0" cx="150" cy="150" r="136"/><circle class="r2" cx="150" cy="150" r="108"/></svg><div class="pf-core pf-bad">${PFI.warn}</div></div>
+  <h2 class="pf-h pf-c3">We couldn't match it</h2><p class="pf-s pf-c3" dir="auto">${pkEsc(PF.fail)}</p>
+  <div class="pf-bar pf-two"><button class="pf-btn pf-ghost" data-act="copyref">${PFI.copy}<span>${pkEsc(PK.ref)}</span></button><button class="pf-btn" data-act="retry">Try again</button></div></div>`;
+  const seen=PF.seen;
+  const title=!PF.sent?"Sending…":!seen?"Looking for your transfer":"Confirming on the network";
+  const sub=!PF.sent?"One moment.":!seen?"Waiting for the network to see your transaction. This can take a minute.":`${conf} of ${need} confirmations. Your plan activates by itself.`;
+  const core=!PF.sent?'<div class="pf-spin"></div>':seen&&need?`<div class="pf-cn"><b>${conf}</b><i>/${need}</i></div>`:PFI.clock;
+  const rows=[["Submitted",PF.sent?"ok":"act",(PF.logs[0]||{}).t||""],["Network confirming",PF.sent?"act":"",seen&&need?conf+" / "+need+" confirmations":(o.conf||"Waiting to be seen")],["Approved and active","",pkEsc(I.name)+" unlocks"]];
+  return `<div class="pf-rd"><div class="pf-ring"><svg viewBox="0 0 300 300"><circle class="r0" cx="150" cy="150" r="136"/><circle class="r1${PF.sent&&!seen?" slow":""}" cx="150" cy="150" r="136"/><circle class="r2" cx="150" cy="150" r="108"/></svg><div class="pf-core">${core}</div></div>
+  <h2 class="pf-h pf-c3">${title}</h2><p class="pf-s pf-c3">${sub}</p>
+  <div class="pf-st">${rows.map(r=>`<div class="pf-r ${r[1]}"><i>${r[1]==="ok"?PFI.check:""}</i><div><b>${r[0]}</b><small>${r[2]}</small></div></div>`).join("")}</div>
   <div class="pf-lg">${PF.logs.map(l=>`<div><b>${l.t}</b> ${pkEsc(l.m)}</div>`).join("")}</div>
-  <div class="pf-bar pf-two"><button class="pf-btn pf-ghost" data-act="copyref">${PFI.copy}<span>${pkEsc(PK.ref)}</span></button><button class="pf-btn" data-act="done">Done</button></div></div>`;
+  <div class="pf-bar pf-two"><button class="pf-btn pf-ghost" data-act="copyref">${PFI.copy}<span>${pkEsc(PK.ref)}</span></button><button class="pf-btn" data-act="check"${PF.polling?" disabled":""}>${PF.polling?"Checking…":"Check now"}</button></div>
+  <button class="pf-later" data-act="done">Close · I'll finish later. We'll keep checking.</button></div>`;
 }
 function pfRadarTick(){}
 function pfBtn(){
@@ -242,23 +251,58 @@ function pfInput(e){
   pfBtn();
 }
 function pfNow(){return new Date().toLocaleTimeString("en-GB",{hour12:false})}
+function pfLog(m){PF.logs.push({t:pfNow(),m});if(PF.logs.length>6)PF.logs.shift()}
+function pfSave(extra){try{const k="phr_pay_cx";if(extra===null){localStorage.removeItem(k);return}const o=pkWOpt();localStorage.setItem(k,JSON.stringify(Object.assign({ref:PK.ref,opt:o&&o.id,txid:PF.txid,key:PK.key,topup:PK.topup,an:!!isAnnual,ts:PF.ts||Date.now()},extra||{})))}catch(e){}}
+function pfStopPoll(){if(PF.timer){clearInterval(PF.timer);PF.timer=null}}
+function pfPayload(){const o=pkWOpt();return pkPayload({opt:o.id,txid:PF.txid,asset:o.asset,network:o.net,address:o.addr})}
+function pfFinish(res){ // verified on-chain → licence / slots, then the normal success screen
+  pfStopPoll();PF.polling=false;pfSave(null);
+  const f=$pk("pk-flow");if(f)f.classList.remove("show");
+  PK.busy=false;pkComplete(res,PF.txid.slice(0,12)+"…");
+}
+function pfApply(res,quiet){ // returns true when the flow is finished
+  if(!res||!res.ok){pfStopPoll();PF.fail=(res&&res.reason)||"We couldn't verify that transfer.";pfSave(null);if(PF.step===3)pfRender();return true}
+  if(res.token||res.slots){pfFinish(res);return true}
+  if(res.pending){
+    const seen=!!res.seen,conf=res.confirmations||0;
+    const changed=seen!==PF.seen||conf!==PF.conf;
+    if(seen&&!PF.seen)pfLog("transfer seen on the network");
+    if(changed&&seen)pfLog(conf+" / "+(res.required||PF.need)+" confirmations");
+    PF.seen=seen;PF.conf=conf;PF.need=res.required||PF.need;
+    if(!quiet&&PF.step===3)pfRender();
+  }
+  return false;
+}
+async function pfPoll(manual){
+  if(PF.polling||PF.step!==3&&!manual)return;
+  PF.polling=true;if(manual&&PF.step===3)pfRender();
+  let res=null;
+  try{res=await pkPost(PHR_PAY.endpoints.status,pfPayload(),25000)}catch(e){res={ok:true,pending:true,seen:PF.seen,confirmations:PF.conf,required:PF.need}}
+  PF.polling=false;
+  if(!$pk("pk-flow")||!$pk("pk-flow").classList.contains("show")){return}
+  if(!pfApply(res,false)&&manual&&PF.step===3)pfRender();
+  if(Date.now()-PF.ts>45*60*1000)pfStopPoll();
+}
 async function pfSend(){
   const o=pkWOpt();if(!o||PF.busy)return;
   const txid=(($pk("pk-txid")||{}).value||"").trim();
-  PF.err="";PF.busy=true;pfBtn();pkHap("double");
-  PF.txid=txid;PF.step=3;PF.sent=false;PF.logs=[];pfRender();
+  PF.err="";PF.busy=true;pfBtn();pkHap("double");pfStopPoll();
+  Object.assign(PF,{txid,ts:Date.now(),seen:false,conf:0,need:0,fail:"",polling:false,step:3,sent:false,logs:[]});pfRender();
   let res;
-  try{res=await pkPost(PHR_PAY.endpoints.manual,pkPayload({note:o.asset+" · "+o.net+" · TXID "+txid,asset:o.asset,network:o.net,txid,address:o.addr}))}
-  catch(e){res=null}
+  try{res=await pkPost(PHR_PAY.endpoints.manual,pfPayload(),25000)}catch(e){res=null}
   PF.busy=false;
-  if(!res||!res.ok){PF.step=2;PF.err=(res&&res.reason)||"Couldn't reach the server. Check your connection and try again.";pfRender();const t=$pk("pk-txid");if(t)t.value=txid;const k=$pk("pw-ack");if(k)k.checked=true;pfBtn();pkHap("error");return}
-  PF.sent=true;PF.logs=[{t:pfNow(),m:"TXID "+txid.slice(0,10)+"…"+txid.slice(-6)+" received"},{t:pfNow(),m:o.asset+" · "+o.net+" · $"+pfPrice().toFixed(2)}];
-  try{const k="phr_pay_crypto";const a=JSON.parse(localStorage.getItem(k)||"[]");a.unshift({ref:PK.ref,asset:o.asset,net:o.net,txid,ts:Date.now()});localStorage.setItem(k,JSON.stringify(a.slice(0,10)))}catch(e){}
-  pkHap("success");pfRender();
+  if(!res||(!res.ok&&!/already used|valid transaction|did not|below the price|failed/i.test(res.reason||""))){PF.step=2;PF.err=(res&&res.reason)||"Couldn't reach the server. Check your connection and try again.";pfRender();const t=$pk("pk-txid");if(t)t.value=txid;const k=$pk("pw-ack");if(k)k.checked=true;pfBtn();pkHap("error");return}
+  PF.sent=true;pfLog("TXID "+txid.slice(0,10)+"…"+txid.slice(-6)+" received");pfLog(o.asset+" · "+o.net+" · $"+pfPrice().toFixed(2));
+  pfSave();
+  if(!res.ok){PF.fail=res.reason;pfSave(null);pkHap("error");pfRender();return}
+  pkHap("success");
+  if(res.token||res.slots){pfRender();return pfFinish(res)}
+  pfApply(res,true);pfRender();
+  PF.timer=setInterval(()=>pfPoll(false),12000);
 }
 function pfClick(e){
   const t=e.target.closest("[data-act]");if(!t)return;const a=t.dataset.act,v=t.dataset.v;
-  if(a==="back"){if(PF.busy)return;pkHap("light");if(PF.step===0)return pkFlowClose();if(PF.step===3&&PF.sent)return;PF.step=Math.max(0,PF.step-1);if(PF.step===1)PK_W.ack=false;PF.err="";pfRender();return}
+  if(a==="back"){if(PF.busy)return;pkHap("light");if(PF.step===0)return pkFlowClose();if(PF.step===3&&PF.sent&&!PF.fail)return;PF.step=Math.max(0,PF.step-1);if(PF.step===1)PK_W.ack=false;PF.err="";pfRender();return}
   if(a==="src"){pkHap("light");PF.src=v;PF.step=1;pfRender();return}
   if(a==="opt"){pkHap("light");PK_W.sel=v;PK_W.ack=false;PF.step=2;PF.more=false;pfRender();return}
   if(a==="auto"){pkHap("light");pkFlowClose();pkSelect("usdt");return}
@@ -266,6 +310,8 @@ function pfClick(e){
   if(a==="more"){PF.more=!PF.more;const keep={a:PK_W.ack,v:(($pk("pk-txid")||{}).value||"")};pfRender();const k=$pk("pw-ack");if(k)k.checked=keep.a;const x=$pk("pk-txid");if(x)x.value=keep.v;pfBtn();return}
   if(a==="send")return pfSend();
   if(a==="copyref"){pkCopy(Object.assign(t,{dataset:{copyText:PK.ref}}));return}
+  if(a==="check"){pkHap("light");pfPoll(true);return}
+  if(a==="retry"){PF.fail="";PF.step=2;PF.err="";PK_W.ack=false;pfRender();return}
   if(a==="done"){closePayment();return}
 }
 let _pfCss=false;
@@ -312,7 +358,7 @@ function pfCss(){if(_pfCss)return;_pfCss=true;const st=document.createElement("s
 .pf-f{display:block}.pf-err{margin:0}
 .pf-bar{position:sticky;bottom:-24px;margin:6px -16px -24px;padding:12px 16px 20px;background:linear-gradient(180deg,transparent,#0c0907 40%);display:flex;gap:10px}
 .pf-btn{flex:1;height:54px;border-radius:18px;border:0;font:700 16px 'Space Grotesk',sans-serif;cursor:pointer;color:#0c0907;background:linear-gradient(180deg,color-mix(in srgb,var(--pc) 70%,#fff),var(--pc));box-shadow:0 12px 28px -12px var(--pc);display:flex;align-items:center;justify-content:center;gap:8px;transition:opacity .25s,transform .15s}
-.pf-btn:active{transform:scale(.98)}.pf-btn:disabled{opacity:.35;box-shadow:none}.pf-ghost{background:rgba(255,255,255,.07);color:#f3eee4;box-shadow:none;border:.5px solid rgba(255,255,255,.18);font:600 11.5px 'Space Mono',monospace;flex:1.15}.pf-ghost svg{width:16px;height:16px;flex:none}.pf-ghost span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-btn:active{transform:scale(.98)}.pf-btn:disabled{opacity:.35;box-shadow:none}.pf-btn[data-act=check]:disabled{opacity:.6}.pf-ghost{background:rgba(255,255,255,.07);color:#f3eee4;box-shadow:none;border:.5px solid rgba(255,255,255,.18);font:600 11.5px 'Space Mono',monospace;flex:1.15}.pf-ghost svg{width:16px;height:16px;flex:none}.pf-ghost span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pf-rd{display:flex;flex-direction:column;gap:12px;align-items:stretch}
 .pf-ring{position:relative;width:210px;height:210px;margin:6px auto 0}.pf-ring>svg{position:absolute;inset:0;width:100%;height:100%;stroke-width:3}
 .pf-ring .r0{stroke:rgba(255,255,255,.1);stroke-width:2}.pf-ring .r1{stroke:var(--pc);stroke-dasharray:300 560;transform-origin:150px 150px;animation:pfRot 2.6s linear infinite;filter:drop-shadow(0 0 8px var(--pc))}.pf-ring .r1.slow{animation-duration:7s}
@@ -329,7 +375,7 @@ function pfCss(){if(_pfCss)return;_pfCss=true;const st=document.createElement("s
 .pf-r.act{opacity:1}.pf-r.act i{border-color:var(--pc);animation:pfPulse 1.6s ease-in-out infinite}
 @keyframes pfPulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--pc) 0%,transparent),0 0 14px var(--pc)}}
 .pf-lg{font:11.5px/1.9 'Space Mono',monospace;opacity:.7;padding:0 4px}.pf-lg b{color:var(--pc);font-weight:600}
-.pf-two{gap:10px}
+.pf-two{gap:10px}.pf-cn{font:300 44px 'Space Grotesk',sans-serif;line-height:1;color:#fff}.pf-cn i{font-style:normal;font-size:20px;opacity:.5}.pf-bad{color:#ff8a6b;border-color:rgba(255,138,107,.5);background:radial-gradient(circle at 30% 25%,rgba(255,138,107,.25),rgba(255,138,107,.05));box-shadow:0 0 50px -8px #ff8a6b}.pf-later{background:none;border:0;color:rgba(243,238,228,.55);font:13px 'Space Grotesk',sans-serif;padding:6px;cursor:pointer;text-align:center}
 @media(prefers-reduced-motion:reduce){.pf-ring .r1,.pf-ring .r2,.pf-spin{animation:none}.pf-c{animation:none;opacity:1}}`;document.head.appendChild(st)}
 
 
@@ -698,7 +744,23 @@ function renderBilling(){
   list.innerHTML=billing.map(b=>`<div class="billing-item"><div><div class="billing-plan">${pkEsc(b.item)}</div><div class="billing-tx">TX: ${pkEsc(b.txid)}</div></div><div class="billing-date">${pkEsc(b.date)}</div></div>`).join("");
 }
 /* a gateway can send people back with ?pay=return : reopen the checkout on the "waiting" step */
+PHR_PAY.resumeCrypto=async function(){ // paid but closed the app before it confirmed: finish it silently
+  try{
+    const p=JSON.parse(localStorage.getItem("phr_pay_cx")||"null");if(!p||!p.txid||Date.now()-p.ts>48*36e5){if(p)localStorage.removeItem("phr_pay_cx");return}
+    const o=PHR_PAY.wallets.find(w=>w.id===p.opt);if(!o)return;
+    const res=await pkPost(PHR_PAY.endpoints.status,{ref:p.ref,opt:p.opt,txid:p.txid,isAnnual:!!p.an&&!p.topup,plan:p.topup?undefined:p.key,pack:p.topup||undefined},25000);
+    if(!res)return;
+    if(res.ok===false){localStorage.removeItem("phr_pay_cx");return}
+    if(res.token||res.slots){
+      localStorage.removeItem("phr_pay_cx");isAnnual=!!p.an;
+      if(p.topup)openTopupPayment(p.topup);else openPayment(PLAN_KEY_NAME[p.key]);
+      PK.ref=p.ref;PK.method=PHR_PAY.methods.find(x=>x.id==="coins")||PK.method;PK_W.sel=p.opt;PF.txid=p.txid;
+      pkComplete(res,p.txid.slice(0,12)+"…");
+    }
+  }catch(e){}
+};
 PHR_PAY.resume=function(){
+  try{PHR_PAY.resumeCrypto()}catch(e){}
   try{const p=JSON.parse(localStorage.getItem("phr_pay_pending")||"null");if(!p||Date.now()-p.ts>864e5)return;
     if(!/[?&]pay=return/.test(location.search))return;const m=PHR_PAY.methods.find(x=>x.id===p.methodId);if(!m||!pkLive(m))return;
     isAnnual=!!p.an;if(p.topup)openTopupPayment(p.topup);else openPayment(PLAN_KEY_NAME[p.key]);
