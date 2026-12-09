@@ -337,9 +337,13 @@
   }
 
   /* ───────────── Score (generative, WebAudio) ───────────── */
+  var SHARED_AC = null;
+  function primeAudio() { /* must run inside a tap: iOS only unlocks audio there */
+    try { var AC = W.AudioContext || W.webkitAudioContext; if (!AC) return; if (!SHARED_AC || SHARED_AC.state === "closed") SHARED_AC = new AC(); if (SHARED_AC.state !== "running") SHARED_AC.resume(); var b = SHARED_AC.createBuffer(1, 1, 22050), sr = SHARED_AC.createBufferSource(); sr.buffer = b; sr.connect(SHARED_AC.destination); sr.start(0) } catch (e) { }
+  }
   function Score(mood, dur) {
     var AC = W.AudioContext || W.webkitAudioContext; if (!AC) return null;
-    var ac = new AC(), dest = ac.createMediaStreamDestination(), master = ac.createGain(); master.gain.value = 0;
+    var ac = SHARED_AC && SHARED_AC.state !== "closed" ? SHARED_AC : new AC(), dest = ac.createMediaStreamDestination(), master = ac.createGain(); master.gain.value = 0;
     var lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1400; lp.Q.value = .4;
     var dl = ac.createDelay(1); dl.delayTime.value = .34; var fb = ac.createGain(); fb.gain.value = .36; var dlp = ac.createBiquadFilter(); dlp.type = "lowpass"; dlp.frequency.value = 1800; var wet = ac.createGain(); wet.gain.value = .45;
     lp.connect(master); lp.connect(dl); dl.connect(dlp); dlp.connect(fb); fb.connect(dl); dlp.connect(wet); wet.connect(master); master.connect(dest);
@@ -358,7 +362,7 @@
         }
         if (bpm) { var step = 60 / bpm; for (i = 0; i * step < dur - .5; i++) if (i % 2 === 0 || mood === "bright") { var kt = t0 + 2 + i * step; if (kt > t0 + dur - 1) break; var o2 = ac.createOscillator(), g2 = ac.createGain(); o2.type = "sine"; o2.frequency.setValueAtTime(110, kt); o2.frequency.exponentialRampToValueAtTime(44, kt + .14); g2.gain.setValueAtTime(.0001, kt); g2.gain.exponentialRampToValueAtTime(.32, kt + .01); g2.gain.exponentialRampToValueAtTime(.0001, kt + .28); o2.connect(g2); g2.connect(master); o2.start(kt); o2.stop(kt + .3) } }
       },
-      stop: function () { try { master.gain.cancelScheduledValues(ac.currentTime); master.gain.setValueAtTime(0, ac.currentTime); ac.close() } catch (e) { } }
+      stop: function () { try { master.gain.cancelScheduledValues(ac.currentTime); master.gain.setValueAtTime(0, ac.currentTime); master.disconnect(); if (ac !== SHARED_AC) ac.close() } catch (e) { } }
     }
   }
 
@@ -387,12 +391,13 @@
     if (mime === null) { /* no MediaRecorder: play only */
       return await new Promise(function (res) { var t0 = performance.now(), dead = false; hook.cancel = function () { dead = true; res(null) }; (function loop() { if (dead) return; var t = (performance.now() - t0) / 1000; if (t >= eng.total) { res({ blob: null }); return } eng.frame(t); hook.prog && hook.prog(t / eng.total); requestAnimationFrame(loop) })() })
     }
+    if (score && score.ctx.state !== "running") { try { score.ctx.resume() } catch (e) { } await new Promise(function (r) { setTimeout(r, 350) }); if (score.ctx.state !== "running") { score.stop(); score = null } } /* a stalled audio track makes the recorder write an empty video */
     var stream = cv.captureStream(30); if (score) score.stream.getAudioTracks().forEach(function (tk) { stream.addTrack(tk) });
     var opts = { videoBitsPerSecond: 7e6 }; if (mime) opts.mimeType = mime; var rec; try { rec = new MediaRecorder(stream, opts) } catch (e) { rec = new MediaRecorder(stream) }
     var chunks = []; rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data) };
     var done = new Promise(function (res) { rec.onstop = function () { res() } });
     var poster = null, vis = true, onVis = function () { if (D.hidden) vis = false }; D.addEventListener("visibilitychange", onVis);
-    rec.start(400); if (score) score.start();
+    rec.start(); if (score) score.start();
     var cancelled = false; hook.cancel = function () { cancelled = true };
     await new Promise(function (res) {
       var t0 = performance.now(); (function loop() {
@@ -405,6 +410,7 @@
     D.removeEventListener("visibilitychange", onVis); try { wl && wl.release() } catch (e) { } stream.getTracks().forEach(function (tk) { try { tk.stop() } catch (e) { } });
     if (cancelled) return null;
     var type = (rec.mimeType || mime || "video/webm").split(";")[0], blob = new Blob(chunks, { type: type });
+    if (blob.size < 6000) throw new Error("the recording came out empty — please try again");
     return { blob: blob, mime: type, ext: /mp4/.test(type) ? "mp4" : "webm", poster: poster, interrupted: !vis }
   }
 
@@ -449,7 +455,7 @@
     el.classList.add("on");
     var h = '<div class="hd"><b>Video Studio</b><em>BETA</em><button class="x" data-a="close" aria-label="Close">✕</button></div><div class="bd">';
     if (UI.res && !UI.busy) {
-      h += '<div class="cd"><div class="mn">' + esc(UI.res.title || "Your video") + "</div>" + (UI.res.url ? '<video id="vs-v" src="' + UI.res.url + '" controls playsinline loop poster="' + esc(UI.res.poster || "") + '"></video><div class="row"><button class="bt s" data-a="save">Save</button><button class="bt s" data-a="share">Share</button><button class="bt s" data-a="redo">Make another</button></div>' : '<p class="nt">This browser can\'t record video directly. Use your device\'s screen recording while the preview plays, then run it again.</p>') + "</div>";
+      h += '<div class="cd"><div class="mn">' + esc(UI.res.title || "Your video") + "</div>" + (UI.res.url ? '<video id="vs-v" controls playsinline webkit-playsinline loop preload="auto"></video><div class="row"><button class="bt s" data-a="save">Save</button><button class="bt s" data-a="share">Share</button><button class="bt s" data-a="redo">Make another</button></div>' : '<p class="nt">This browser can\'t record video directly. Use your device\'s screen recording while the preview plays, then run it again.</p>') + "</div>";
     }
 
     if (!UI.busy) {
@@ -465,7 +471,14 @@
     h += "</div>";
     var cvOld = D.getElementById("vs-cv"), keep = cvOld && UI.busy ? cvOld : null; if (keep) { /* keep the live canvas element: only update the text/bar */ var bar = el.querySelector(".bar i"), mn = el.querySelector(".mn"); if (bar) bar.style.width = Math.round(UI.pct) + "%"; if (mn) mn.textContent = UI.stage; return }
     var ta = D.getElementById("vs-p"), sel = ta ? ta.selectionStart : 0; el.innerHTML = h; if (ta && D.activeElement === ta) { var n = D.getElementById("vs-p"); n && n.focus() }
-    var v = D.getElementById("vs-v"); if (v && UI.res && UI.res.fresh) { UI.res.fresh = false; try { v.play().catch(function () { }) } catch (e) { } }
+    var v = D.getElementById("vs-v"); if (v && UI.res && UI.res.url) mountVideo(v, UI.res);
+  }
+  function mountVideo(v, r) {
+    var fresh = r.fresh; r.fresh = false; if (r.poster) v.poster = r.poster;
+    v.onerror = function () { if (v.nextSibling && v.nextSibling.className === "nt") return; var m = D.createElement("p"); m.className = "nt"; m.textContent = "This browser can't preview the video, but it was saved. Tap Save to get the file."; v.parentNode && v.parentNode.insertBefore(m, v.nextSibling) };
+    v.addEventListener("loadedmetadata", function fx() { if (v.duration === Infinity) { v.removeEventListener("loadedmetadata", fx); v.currentTime = 1e101; v.addEventListener("timeupdate", function f2() { v.removeEventListener("timeupdate", f2); v.currentTime = 0 }) } });
+    v.src = r.url; try { v.load() } catch (e) { }
+    if (fresh) { var p; try { p = v.play() } catch (e) { } if (p && p.catch) p.catch(function () { try { v.muted = true; v.play().catch(function () { }) } catch (e) { } }) }
   }
   function setStage(s, p) { UI.stage = s; if (p != null) UI.pct = p; if (UI.cid) cardSet(UI.cid, 'run', { t: s.replace(/…$/, '') + '…', p: UI.pct }); view() }
   async function refreshLib() { try { UI.items = (await lib("list")).sort(function (a, b) { return b.t - a.t }) } catch (e) { UI.items = [] } }
@@ -512,7 +525,7 @@
     if (a === "len") { UI.len = +b.dataset.k; view(); return }
     if (a === "music") { UI.music = !UI.music; view(); return }
     if (a === "photos") { UI.photos = !UI.photos; view(); return }
-    if (a === "make") { make(); return }
+    if (a === "make") { primeAudio(); make(); return }
     if (a === "cancel") { UI.busy = false; if (UI.cancel) UI.cancel(); view(); return }
     if (a === "save") { download(); return }
     if (a === "share") { share(); return }
@@ -520,7 +533,7 @@
     if (a === "play") { var it = UI.items.filter(function (x) { return x.id === b.dataset.id })[0]; if (it) { UI.res = { title: it.title, poster: it.poster, url: URL.createObjectURL(it.blob), blob: it.blob, ext: it.ext, mime: it.mime, fresh: true, id: it.id }; view() } return }
   }
   async function open(prompt, auto) {
-    if (!auto && !prompt) UI.cid = null; ensure(); UI.open = true; if (prompt) UI.prompt = prompt; try { if (W.closeToolsMenu) W.closeToolsMenu() } catch (e) { } await refreshLib(); view(); if (auto && prompt && !UI.busy) setTimeout(function () { make(true) }, 80)
+    primeAudio(); if (!auto && !prompt) UI.cid = null; ensure(); UI.open = true; if (prompt) UI.prompt = prompt; try { if (W.closeToolsMenu) W.closeToolsMenu() } catch (e) { } await refreshLib(); view(); if (auto && prompt && !UI.busy) setTimeout(function () { make(true) }, 80)
   }
   /* chat: a compact card in the assistant bubble; the studio opens and starts at once */
   var CARDS = {};
