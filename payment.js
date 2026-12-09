@@ -34,6 +34,7 @@ const PHR_PAY={
   methods:[
     {id:"usdt",type:"crypto",label:"USDT",sub:"BEP20 · automatic",icon:"coin",enabled:true,
      networks:[{id:"bep20",label:"USDT · BEP20 (BNB Smart Chain)"}]},
+    {id:"coins",type:"wallet",label:"More coins",sub:"USDT TRC20 · BTC · ETH",icon:"coin",enabled:true},
     {id:"card",type:"link",label:"Card",sub:"Visa · Mastercard · Apple Pay",icon:"card",enabled:false,url:"",
      note:"You will be taken to a secure checkout page. Card details are never entered inside Phraortes."},
     {id:"gateway",type:"link",label:"Rial gateway",sub:"Iranian bank cards",icon:"gate",enabled:false,url:"",
@@ -46,6 +47,291 @@ const PHR_PAY={
   ]
 };
 window.PHR_PAY=PHR_PAY;
+/* ---- more wallets (confirmed by our team, not by the Worker) ----
+   Each option: asset, network, address, minimum, confirmations, a TXID pattern and the warnings shown under it.
+   The EVM options share one address, so the network warning matters: a wrong EVM network may be unrecoverable. */
+const _EVM="0xdd96c438bdf70ec037b6a51a34348eb85051a6eb";
+PHR_PAY.wallets=[
+ {id:"usdt-trc20",asset:"USDT",net:"Tron (TRC20)",addr:"TRTzZt7YzzoGXXSBzMcnthxRNNXZjNxTzB",min:"1 USDT",conf:"",stable:true,tx:/^[a-fA-F0-9]{64}$/,txHint:"64 characters, letters and numbers",
+  notes:["Send only USDT on the Tron (TRC20) network. USDT sent on ERC20, BEP20 or any other network to this address is lost for good.",
+  "Your wallet needs a little TRX to pay the network fee. When you withdraw from an exchange, add the withdrawal fee on top so the full amount arrives.",
+  "Never retype the address. Copy it, then check it starts with TRTzZt and ends with jNxTzB.",
+  "Deposits under 1 USDT are not credited."]},
+ {id:"btc",asset:"BTC",net:"Bitcoin (SegWit)",addr:"bc1qr43cae982r9qua7adfy7egnw8u4v9s2ruz43wv",min:"0.0003 BTC",conf:"2 network confirmations",coin:"bitcoin",dec:8,tx:/^[a-fA-F0-9]{64}$/,txHint:"64 characters, letters and numbers",
+  notes:["Send only Bitcoin (BTC) on the Bitcoin network to an address that starts with bc1q. Lightning, BEP20 or wrapped BTC will not arrive here.",
+  "Choose a normal or high network fee, so the transfer confirms quickly.",
+  "Bitcoin's price moves while you pay: send a little more than the estimate, never less.",
+  "Check the first (bc1qr43) and last (ruz43wv) characters before you send. Deposits under 0.0003 BTC are not credited."]},
+ {id:"eth-arb",asset:"ETH",net:"Arbitrum One",addr:_EVM,min:"0.000005 ETH",conf:"20 network confirmations",coin:"ethereum",dec:6,tx:/^0x[a-fA-F0-9]{64}$/,txHint:"starts with 0x, 66 characters",
+  notes:["Send only ETH on the Arbitrum One network. Ethereum mainnet, Optimism, Base, BNB Chain and others are different networks.",
+  "This address is also used on other EVM networks. A transfer sent on the wrong EVM network can not be recovered, so check the network in your wallet before you confirm.",
+  "Send a little more than the estimate to cover price moves.",
+  "Check the first (0xdd96) and last (51a6eb) characters of the address."]},
+ {id:"eth-bsc",asset:"ETH",net:"BNB Smart Chain (BEP20)",addr:_EVM,min:"0.000005 ETH",conf:"15 network confirmations",coin:"ethereum",dec:6,tx:/^0x[a-fA-F0-9]{64}$/,txHint:"starts with 0x, 66 characters",
+  notes:["This is the ETH token on BNB Smart Chain (contract 0x21…33f8). Choose BEP20 / BSC as the network in your wallet.",
+  "ETH on Ethereum mainnet or Arbitrum is a different network. Sent here by mistake, it can not be recovered.",
+  "This is not USDT. To pay with USDT on BEP20 use the automatic USDT option, which confirms by itself.",
+  "Send a little more than the estimate to cover price moves."]},
+ {id:"btc-bsc",asset:"BTC",net:"BNB Smart Chain (BEP20)",addr:_EVM,min:"0.0000002 BTC",conf:"15 network confirmations",coin:"bitcoin",dec:8,tx:/^0x[a-fA-F0-9]{64}$/,txHint:"starts with 0x, 66 characters",
+  notes:["This is Bitcoin as a token on BNB Smart Chain (contract 0x71…ad9c), not real Bitcoin. Choose BEP20 / BSC as the network in your wallet.",
+  "If you hold real Bitcoin, use the Bitcoin (SegWit) option instead.",
+  "Real BTC sent to this 0x address is lost. Check the network twice.",
+  "Send a little more than the estimate to cover price moves."]}
+];
+const PK_W={sel:null,ack:false,rates:null,rateTs:0};
+async function pkRates(){
+  if(PK_W.rates&&Date.now()-PK_W.rateTs<120000)return PK_W.rates;
+  try{const r=await fetchWithTimeout("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=usd",{},6000);const j=await r.json();
+    if(j&&j.bitcoin&&j.ethereum){PK_W.rates={bitcoin:j.bitcoin.usd,ethereum:j.ethereum.usd};PK_W.rateTs=Date.now()}}catch(e){}
+  return PK_W.rates;
+}
+function pkWOpt(){return PHR_PAY.wallets.find(w=>w.id===PK_W.sel)||null}
+function pkWalletHTML(){
+  pkWalletCss();const I=pkInfo(),o=pkWOpt();
+  const list=PHR_PAY.wallets.map(w=>`<button type="button" class="pw-o${o&&o.id===w.id?" on":""}" data-w="${w.id}"><b>${pkEsc(w.asset)}</b><span>${pkEsc(w.net)}</span></button>`).join("");
+  let body=`<div class="pk-info">${pkIcon.lock}<span>Pick the coin and network you will send from. Your plan is activated once our team has seen the transfer confirmed.</span></div>`;
+  if(o){
+    body+=`<div class="pw-sum"><div><small>Network</small><b>${pkEsc(o.net)}</b></div><div><small>Minimum</small><b>${pkEsc(o.min)}</b></div>${o.conf?`<div><small>Confirmations</small><b>${pkEsc(o.conf)}</b></div>`:""}</div>
+    <div class="pk-qr"><div><canvas id="pk-qr" width="150" height="150"></canvas></div></div>
+    <div><span class="pk-f">${pkEsc(o.asset)} deposit address · ${pkEsc(o.net)}</span><div class="pk-addr"><input id="pk-addr" readonly value="${pkEsc(o.addr)}"><button class="pk-cp" data-copy="pk-addr">${pkIcon.copy}COPY</button></div></div>
+    <div class="pw-amt" id="pw-amt">${o.stable?`Send at least <b>${I.price.toFixed(2)} USDT</b> (1 USDT = $1).`:`Amount to send: worth at least <b>$${I.price.toFixed(2)}</b> in ${pkEsc(o.asset)}. <span id="pw-est">Loading the live rate…</span>`}</div>
+    <div class="pw-warn"><div class="pw-wh">Read before you send</div><ul>${o.notes.map(n=>`<li>${pkEsc(n)}</li>`).join("")}</ul></div>
+    <label class="pw-ack"><input type="checkbox" id="pw-ack"${PK_W.ack?" checked":""}><span>I will send <b>${pkEsc(o.asset)}</b> on <b>${pkEsc(o.net)}</b> only, and I have checked the address.</span></label>
+    <div><span class="pk-f">Transaction ID (TXID)</span><input class="pk-in" id="pk-txid" placeholder="${pkEsc(o.txHint)}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>`;
+  }
+  return `<div class="pw-list">${list}</div>${body}`;
+}
+let _pwCss=false;
+function pkWalletCss(){if(_pwCss)return;_pwCss=true;const st=document.createElement("style");st.textContent=`
+.pw-list{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pw-o{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:14px;border:.5px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#fff;text-align:left;cursor:pointer;font:inherit;transition:border-color .2s,background .2s}
+.pw-o b{font:700 14px 'Space Grotesk',sans-serif}.pw-o span{font-size:11.5px;opacity:.6;line-height:1.3}
+.pw-o.on{border-color:var(--pc);background:color-mix(in srgb,var(--pc) 14%,transparent)}
+.pw-sum{display:flex;gap:14px;flex-wrap:wrap;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.05)}
+.pw-sum small{display:block;font:700 9.5px 'Space Mono',monospace;letter-spacing:.12em;opacity:.45;text-transform:uppercase}.pw-sum b{font-size:13px;font-weight:600}
+.pw-amt{font-size:13px;line-height:1.55;color:rgba(243,238,228,.8)}.pw-amt b{color:#fff}
+.pw-warn{padding:12px 14px;border-radius:14px;border:.5px solid rgba(255,190,90,.4);background:rgba(255,190,90,.07)}
+.pw-wh{font:700 10.5px 'Space Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#ffbe5a;margin-bottom:6px}
+.pw-warn ul{margin:0;padding-inline-start:18px;font-size:12.5px;line-height:1.55;color:rgba(243,238,228,.78)}.pw-warn li{margin:4px 0}
+.pw-ack{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;line-height:1.5;color:rgba(243,238,228,.8);cursor:pointer}
+.pw-ack input{flex:none;width:20px;height:20px;margin-top:1px;accent-color:var(--pc)}`;document.head.appendChild(st)}
+async function pkWalletEstimate(){
+  const o=pkWOpt(),el=$pk("pw-est");if(!o||!el||o.stable)return;
+  const r=await pkRates();if(!$pk("pw-est")||pkWOpt()!==o)return;
+  if(!r||!r[o.coin]){$pk("pw-est").textContent="Check the live rate in your wallet and send the dollar value above, plus a small margin.";return}
+  const need=pkInfo().price/r[o.coin];
+  {const pa=$pk("pf-amt");if(pa)pa.textContent="≈ "+(need*1.01).toFixed(o.dec)+" "+o.asset}
+  $pk("pw-est").innerHTML=`About <b>${(need*1.01).toFixed(o.dec)} ${pkEsc(o.asset)}</b> at $${Math.round(r[o.coin]).toLocaleString("en-US")} (includes a 1% margin).`;
+}
+function pkBind(){ // draws the QR and wires the network pickers after a pane renders
+  const m=PK.method;if(!m)return;
+  if(m.type==="crypto"){const a=$pk("pk-addr");if(a)drawQR(a.value);const n=$pk("pk-net");if(n)n.onchange=()=>{a.value=WALLETS[n.value]||"";drawQR(a.value)}}
+  else if(m.type==="wallet"){
+    const a=$pk("pk-addr");if(a)drawQR(a.value);
+    document.querySelectorAll(".pw-o").forEach(b=>b.onclick=()=>{if(PK.busy||PK_W.sel===b.dataset.w)return;pkHap("light");PK_W.sel=b.dataset.w;PK_W.ack=false;pkSwap(pkPaneHTML(),()=>{pkBind();pkWalletEstimate();try{$pk("pk-pane").scrollIntoView({block:"start",behavior:"smooth"})}catch(e){}});pkBtn()});
+    const k=$pk("pw-ack");if(k)k.onchange=()=>{PK_W.ack=k.checked;pkBtn()};
+    pkWalletEstimate();
+  }
+}
+function pkWalletReady(){const o=pkWOpt();if(!o)return false;const v=(($pk("pk-txid")||{}).value||"").trim();return PK_W.ack&&o.tx.test(v)}
+async function pkSubmitWallet(){
+  const o=pkWOpt(),I=pkInfo();if(!o)return pkErr("Choose the coin and network you will pay with.");
+  const txid=(($pk("pk-txid")||{}).value||"").trim();
+  if(!PK_W.ack)return pkErr("Tick the box to confirm the network and address first.");
+  if(!o.tx.test(txid))return pkErr("That doesn't look like a "+o.net+" transaction ID ("+o.txHint+").");
+  PK.busy=true;pkBtn();let res;
+  try{res=await pkPost(PHR_PAY.endpoints.manual,pkPayload({note:o.asset+" · "+o.net+" · TXID "+txid,asset:o.asset,network:o.net,txid,address:o.addr}))}catch(e){return pkFail()}
+  if(!res||!res.ok)return pkFail((res&&res.reason)||"We couldn't submit that.");
+  PK.busy=false;pkDone({pending:true,title:"Payment received",sub:"We are waiting for the network to confirm your transfer. Your plan is activated as soon as it is approved.",feats:[],receipt:[["Reference",PK.ref],["Amount","$"+I.price.toFixed(2)],["Paid with",o.asset+" · "+o.net],["TXID",txid.slice(0,10)+"…"+txid.slice(-6)],["Status","Awaiting confirmation"]]});
+}
+/* ================= CRYPTO FLOW: Concierge → Ticket → Radar ================= */
+const PF={step:0,src:null,busy:false,sent:false,logs:[],err:"",more:false};
+const PFI={
+ bank:'<svg viewBox="0 0 24 24"><path d="M3.5 9.5 12 4l8.5 5.5M5.5 10v7M9.5 10v7M14.5 10v7M18.5 10v7M3.5 20h17M4.5 17h15"/></svg>',
+ wallet:'<svg viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3M4 7.5V17a2 2 0 0 0 2 2h12.5a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18.5 8H6.5A2.5 2.5 0 0 1 4 7.5Z"/><circle cx="16" cy="13.5" r="1.1"/></svg>',
+ phone:'<svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.6"/><path d="M10.5 18h3"/></svg>',
+ chev:'<svg viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></svg>',
+ back:'<svg viewBox="0 0 24 24"><path d="M15 5.5 8.5 12l6.5 6.5"/></svg>',
+ bolt:'<svg viewBox="0 0 24 24"><path d="M13 3 5.5 13.5H11L10 21l7.5-10.5H12z"/></svg>',
+ warn:'<svg viewBox="0 0 24 24"><path d="M12 4 3 19.5h18zM12 10v4.5M12 17.2v.1"/></svg>',
+ check:'<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></svg>',
+ clock:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.2l2.6 1.6"/></svg>',
+ copy:'<svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.4"/><path d="M15.5 8.5V6.9a2.4 2.4 0 0 0-2.4-2.4H6.9a2.4 2.4 0 0 0-2.4 2.4v6.2a2.4 2.4 0 0 0 2.4 2.4h1.6"/></svg>',
+ shield:'<svg viewBox="0 0 24 24"><path d="M12 3.5 5 6.2v5.3c0 4.2 2.8 7.3 7 9 4.2-1.7 7-4.8 7-9V6.2z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg>'
+};
+const PF_GLYPH={USDT:["₮","#2fd1a3","#0e7a5c"],BTC:["₿","#f7a540","#b8620d"],ETH:["Ξ","#8c9cff","#3d4ab8"]};
+const PF_SRC={
+ exchange:{ic:"bank",t:"An exchange",s:"Nobitex, Binance, Bybit, OKX…",tag:"Most popular"},
+ wallet:{ic:"wallet",t:"My own wallet",s:"Trust Wallet, MetaMask, TronLink…"},
+ phone:{ic:"phone",t:"I don't have crypto yet",s:"Show me how to get USDT in a few minutes"}
+};
+const PF_BEST="usdt-trc20";
+function pfGlyph(a,sz){const g=PF_GLYPH[a]||PF_GLYPH.USDT;return `<span class="pf-gl" style="--a:${g[1]};--b:${g[2]};${sz?`width:${sz}px;height:${sz}px`:""}">${g[0]}</span>`}
+function pfEl(){let f=$pk("pk-flow");if(!f){f=document.createElement("div");f.id="pk-flow";f.className="pf";$pk("pk").appendChild(f);f.addEventListener("click",pfClick);f.addEventListener("input",pfInput)}return f}
+function pkFlowOpen(){
+  pfCss();Object.assign(PF,{step:0,src:null,busy:false,sent:false,logs:[],err:"",more:false});PK_W.sel=null;PK_W.ack=false;{const _f=$pk("pk-flow");if(_f)_f.classList.remove("show")}
+  pfEl().classList.add("show");pfRender();
+}
+function pkFlowClose(){const f=$pk("pk-flow");if(f)f.classList.remove("show");if(PK.method&&PK.method.type==="wallet"){PK.method=null;document.querySelectorAll("#pk-ms .pk-m").forEach(b=>b.classList.remove("on"));pkBtn()}}
+function pfPrice(){const I=pkInfo();return I.price}
+function pfTop(){
+  const I=pkInfo(),n=I.name;
+  return `<div class="pf-top"><button class="pf-ib" data-act="back" aria-label="Back">${PFI.back}</button><div class="pf-ttl">Pay with crypto</div><span class="pf-pill">${pkEsc(n)} · $${I.price.toFixed(2)}</span></div>
+  <div class="pf-prog">${[0,1,2,3].map(i=>`<i class="${i<=PF.step?"on":""}"></i>`).join("")}</div>`;
+}
+function pfRender(){
+  const f=pfEl();let body="";
+  if(PF.step===0)body=pfStep0();else if(PF.step===1)body=pfStep1();else if(PF.step===2)body=pfStep2();else body=pfStep3();
+  f.innerHTML=pfTop()+`<div class="pf-body" id="pf-body">${body}</div>`;
+  const b=f.querySelector(".pf-body");b.scrollTop=0;
+  if(PF.step===2){const o=pkWOpt();const a=$pk("pk-addr");drawQR(o.addr);pkWalletEstimate();pfBtn()}
+  if(PF.step===3)pfRadarTick();
+}
+function pfStep0(){
+  return `<h2 class="pf-h">Where are you <em>paying from?</em></h2><p class="pf-s">We'll pick the cheapest, safest route for you.</p>
+  <div class="pf-cards">${Object.entries(PF_SRC).map(([k,v],i)=>`<button class="pf-c" data-act="src" data-v="${k}" style="--i:${i}"><span class="pf-ic">${PFI[v.ic]}</span><span class="pf-tx"><b>${v.t}</b><small>${v.s}</small></span>${v.tag?`<span class="pf-tag">${v.tag}</span>`:""}<span class="pf-ch">${PFI.chev}</span></button>`).join("")}</div>
+  <div class="pf-note">${PFI.shield}<span>Funds go straight to our wallet. We never ask for private keys or seed phrases.</span></div>`;
+}
+function pfOptCard(w,i){
+  const best=w.id===PF_BEST&&PF.src!=="wallet"||(w.id===PF_BEST&&PF.src==="wallet");
+  return `<button class="pf-c" data-act="opt" data-v="${w.id}" style="--i:${i}">${pfGlyph(w.asset)}<span class="pf-tx"><b>${pkEsc(w.asset)}</b><small>${pkEsc(w.net)}</small></span>${best?`<span class="pf-tag">Low fee</span>`:""}<span class="pf-mt"><small>Min</small><b>${pkEsc(w.min.replace(/ [A-Z]+$/,""))}</b></span><span class="pf-ch">${PFI.chev}</span></button>`;
+}
+function pfStep1(){
+  const I=pkInfo(),opts=PHR_PAY.wallets.slice().sort((a,b)=>(b.id===PF_BEST)-(a.id===PF_BEST));
+  const guide=PF.src==="phone"?`<div class="pf-guide"><div class="pf-gh">Get USDT in 3 steps</div><ol><li>Install an exchange app such as Nobitex and verify your account.</li><li>Buy about <b>${(I.price+2).toFixed(0)} USDT</b>. The extra covers the withdrawal fee.</li><li>Withdraw on the <b>TRC20</b> network to the address on the next screen.</li></ol></div>`:"";
+  const head=PF.src==="exchange"?["Best route from an exchange","USDT on TRC20 is usually the cheapest to withdraw."]:PF.src==="phone"?["Then pick the network","Choose USDT · Tron (TRC20) to follow the steps above."]:["Choose coin and network","Only valid networks for each coin are listed."];
+  return `<h2 class="pf-h">${head[0]}</h2><p class="pf-s">${head[1]}</p>${guide}
+  <div class="pf-cards">${opts.map(pfOptCard).join("")}
+  <button class="pf-c pf-auto" data-act="auto" style="--i:${opts.length}"><span class="pf-ic">${PFI.bolt}</span><span class="pf-tx"><b>USDT · BEP20</b><small>Instant · verified automatically</small></span><span class="pf-tag pf-tag2">Automatic</span><span class="pf-ch">${PFI.chev}</span></button></div>`;
+}
+function pfStep2(){
+  const o=pkWOpt(),I=pkInfo();
+  const first=o.notes.slice(0,2),rest=o.notes.slice(2);
+  const li=n=>{const k=n.indexOf(". ");return `<li>${k>0&&k<110?`<b>${pkEsc(n.slice(0,k+1))}</b>${pkEsc(n.slice(k+1))}`:pkEsc(n)}</li>`};
+  return `<div class="pf-tk"><div class="pf-tkh"><div><small>PHRAORTES · ${pkEsc(I.name.toUpperCase())}</small><b>Pay in ${pkEsc(o.asset)}</b></div><div class="pf-tot"><small>TOTAL</small><b>$${I.price.toFixed(2)}</b></div></div>
+  <div class="pf-tkm"><div class="pf-qr"><canvas id="pk-qr" width="132" height="132"></canvas></div>
+   <div class="pf-kv"><small>NETWORK</small><b>${pkEsc(o.net)}</b><small>MINIMUM</small><b>${pkEsc(o.min)}</b><small>SEND</small><b id="pf-amt">${o.stable?I.price.toFixed(2)+" USDT":"…"}</b></div></div>
+  <div class="pf-perf"><i></i><u></u><i></i></div>
+  <div class="pf-tkb"><small class="pf-al">DEPOSIT ADDRESS</small><div class="pf-ad"><input id="pk-addr" readonly value="${pkEsc(o.addr)}"><button class="pf-cp" data-act="copy">${PFI.copy}<span>Copy</span></button></div>
+  <div class="pf-wn"><span class="pf-wi">${PFI.warn}</span><ul>${first.map(li).join("")}${PF.more?rest.map(li).join(""):""}</ul></div>
+  ${rest.length?`<button class="pf-more" data-act="more">${PF.more?"Show less":"More tips ("+rest.length+")"}</button>`:""}
+  ${o.stable?"":`<div class="pf-est" id="pw-est">Loading the live rate…</div>`}</div></div>
+  <label class="pf-ack"><input type="checkbox" id="pw-ack"${PK_W.ack?" checked":""}><span>I'll send <b>${pkEsc(o.asset)}</b> on <b>${pkEsc(o.net)}</b> only and I checked the address.</span></label>
+  <div class="pf-f"><span class="pk-f">Transaction ID (TXID)</span><input class="pk-in" id="pk-txid" placeholder="${pkEsc(o.txHint)}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <div class="pk-err pf-err" id="pf-err" role="alert">${pkEsc(PF.err)}</div>
+  <div class="pf-bar"><button class="pf-btn" id="pf-btn" data-act="send" disabled>I've sent it</button></div>`;
+}
+function pfStep3(){
+  const o=pkWOpt(),I=pkInfo(),done=PF.sent;
+  return `<div class="pf-rd"><div class="pf-ring"><svg viewBox="0 0 300 300"><circle class="r0" cx="150" cy="150" r="136"/><circle class="r1${done?" slow":""}" cx="150" cy="150" r="136"/><circle class="r2" cx="150" cy="150" r="108"/></svg><div class="pf-core">${done?PFI.clock:'<div class="pf-spin"></div>'}</div></div>
+  <h2 class="pf-h pf-c3">${done?"Transfer submitted":"Sending…"}</h2><p class="pf-s pf-c3">${done?"Your plan activates as soon as the transfer is confirmed.":"One moment."}</p>
+  <div class="pf-st">${[["Submitted",done?"ok":"act",(PF.logs[0]||{}).t||""],["Network confirming",done?"act":"",o.conf||"Waiting for the network"],["Approved and active","",`${pkEsc(I.name)} unlocks`]].map(r=>`<div class="pf-r ${r[1]}"><i>${r[1]==="ok"?PFI.check:""}</i><div><b>${r[0]}</b><small>${pkEsc(r[2])}</small></div></div>`).join("")}</div>
+  <div class="pf-lg">${PF.logs.map(l=>`<div><b>${l.t}</b> ${pkEsc(l.m)}</div>`).join("")}</div>
+  <div class="pf-bar pf-two"><button class="pf-btn pf-ghost" data-act="copyref">${PFI.copy}<span>${pkEsc(PK.ref)}</span></button><button class="pf-btn" data-act="done">Done</button></div></div>`;
+}
+function pfRadarTick(){}
+function pfBtn(){
+  const b=$pk("pf-btn");if(!b||PF.step!==2)return;
+  b.disabled=!pkWalletReady();b.classList.toggle("load",PF.busy);
+  b.textContent=PF.busy?"Sending…":"I've sent it · $"+pfPrice().toFixed(2);
+}
+function pfInput(e){
+  if(PF.step!==2)return;
+  if(e.target.id==="pw-ack"){PK_W.ack=e.target.checked}
+  const o=pkWOpt(),i=$pk("pk-txid");if(i&&o){const v=i.value.trim();i.classList.toggle("good",o.tx.test(v));i.classList.toggle("bad",v.length>=64&&!o.tx.test(v))}
+  pfBtn();
+}
+function pfNow(){return new Date().toLocaleTimeString("en-GB",{hour12:false})}
+async function pfSend(){
+  const o=pkWOpt();if(!o||PF.busy)return;
+  const txid=(($pk("pk-txid")||{}).value||"").trim();
+  PF.err="";PF.busy=true;pfBtn();pkHap("double");
+  PF.txid=txid;PF.step=3;PF.sent=false;PF.logs=[];pfRender();
+  let res;
+  try{res=await pkPost(PHR_PAY.endpoints.manual,pkPayload({note:o.asset+" · "+o.net+" · TXID "+txid,asset:o.asset,network:o.net,txid,address:o.addr}))}
+  catch(e){res=null}
+  PF.busy=false;
+  if(!res||!res.ok){PF.step=2;PF.err=(res&&res.reason)||"Couldn't reach the server. Check your connection and try again.";pfRender();const t=$pk("pk-txid");if(t)t.value=txid;const k=$pk("pw-ack");if(k)k.checked=true;pfBtn();pkHap("error");return}
+  PF.sent=true;PF.logs=[{t:pfNow(),m:"TXID "+txid.slice(0,10)+"…"+txid.slice(-6)+" received"},{t:pfNow(),m:o.asset+" · "+o.net+" · $"+pfPrice().toFixed(2)}];
+  try{const k="phr_pay_crypto";const a=JSON.parse(localStorage.getItem(k)||"[]");a.unshift({ref:PK.ref,asset:o.asset,net:o.net,txid,ts:Date.now()});localStorage.setItem(k,JSON.stringify(a.slice(0,10)))}catch(e){}
+  pkHap("success");pfRender();
+}
+function pfClick(e){
+  const t=e.target.closest("[data-act]");if(!t)return;const a=t.dataset.act,v=t.dataset.v;
+  if(a==="back"){if(PF.busy)return;pkHap("light");if(PF.step===0)return pkFlowClose();if(PF.step===3&&PF.sent)return;PF.step=Math.max(0,PF.step-1);if(PF.step===1)PK_W.ack=false;PF.err="";pfRender();return}
+  if(a==="src"){pkHap("light");PF.src=v;PF.step=1;pfRender();return}
+  if(a==="opt"){pkHap("light");PK_W.sel=v;PK_W.ack=false;PF.step=2;PF.more=false;pfRender();return}
+  if(a==="auto"){pkHap("light");pkFlowClose();pkSelect("usdt");return}
+  if(a==="copy"){const i=$pk("pk-addr");if(i)pkCopy(Object.assign(t,{dataset:{copy:"pk-addr"}}));return}
+  if(a==="more"){PF.more=!PF.more;const keep={a:PK_W.ack,v:(($pk("pk-txid")||{}).value||"")};pfRender();const k=$pk("pw-ack");if(k)k.checked=keep.a;const x=$pk("pk-txid");if(x)x.value=keep.v;pfBtn();return}
+  if(a==="send")return pfSend();
+  if(a==="copyref"){pkCopy(Object.assign(t,{dataset:{copyText:PK.ref}}));return}
+  if(a==="done"){closePayment();return}
+}
+let _pfCss=false;
+function pfCss(){if(_pfCss)return;_pfCss=true;const st=document.createElement("style");st.textContent=`
+.pf{position:absolute;inset:0;z-index:6;display:none;flex-direction:column;border-radius:inherit;color:#f3eee4;font-family:'Space Grotesk','Vazirmatn',sans-serif;background:radial-gradient(120% 55% at 50% -8%,color-mix(in srgb,var(--pc) 26%,transparent),transparent 62%),linear-gradient(180deg,#1a130f,#0c0907)}
+.pf.show{display:flex;animation:pfIn .4s cubic-bezier(.2,.9,.3,1)}@keyframes pfIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.pf svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pf-top{display:flex;align-items:center;gap:12px;padding:16px 16px 10px}
+.pf-ib{width:40px;height:40px;border-radius:14px;border:.5px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none}.pf-ib svg{width:20px;height:20px}
+.pf-ttl{font:400 20px Georgia,'Times New Roman',serif;flex:1}
+.pf-pill{font:700 10px 'Space Mono',monospace;letter-spacing:.1em;color:var(--pc);border:.5px solid color-mix(in srgb,var(--pc) 55%,transparent);padding:6px 10px;border-radius:99px;white-space:nowrap;background:color-mix(in srgb,var(--pc) 8%,transparent)}
+.pf-prog{display:flex;gap:6px;padding:0 18px 4px}.pf-prog i{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.14);transition:background .4s}.pf-prog i.on{background:var(--pc)}
+.pf-body>*{flex-shrink:0}.pf-body{flex:1;overflow-y:auto;padding:14px 16px 24px;display:flex;flex-direction:column;gap:12px;-webkit-overflow-scrolling:touch}
+.pf-h{font:400 28px/1.12 Georgia,'Times New Roman',serif;margin:10px 2px 0}.pf-h em{color:var(--pc)}
+.pf-s{margin:-4px 2px 6px;font-size:13.5px;opacity:.6}
+.pf-cards{display:flex;flex-direction:column;gap:10px}
+.pf-c{position:relative;display:flex;align-items:center;gap:14px;width:100%;padding:14px 14px 14px 14px;border-radius:22px;border:.5px solid rgba(255,255,255,.13);background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.025));box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 8px 24px -14px rgba(0,0,0,.7);color:inherit;font:inherit;text-align:left;cursor:pointer;opacity:0;animation:pfUp .5s cubic-bezier(.2,.9,.3,1) forwards;animation-delay:calc(var(--i)*70ms);transition:border-color .25s,transform .2s,background .25s}
+@keyframes pfUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.pf-c:active{transform:scale(.985);border-color:color-mix(in srgb,var(--pc) 65%,transparent)}
+.pf-ic{flex:none;width:50px;height:50px;border-radius:16px;display:grid;place-items:center;color:var(--pc);background:radial-gradient(120% 120% at 20% 10%,color-mix(in srgb,var(--pc) 26%,transparent),color-mix(in srgb,var(--pc) 6%,transparent));border:.5px solid color-mix(in srgb,var(--pc) 40%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}.pf-ic svg{width:24px;height:24px}
+.pf-gl{flex:none;width:50px;height:50px;border-radius:50%;display:grid;place-items:center;font:700 22px 'Space Grotesk',sans-serif;color:#fff;background:radial-gradient(circle at 30% 25%,var(--a),var(--b));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 16px -6px var(--b)}
+.pf-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.pf-tx b{font-size:16.5px;font-weight:600;letter-spacing:.1px}.pf-tx small{font-size:12.5px;opacity:.58;line-height:1.35}
+.pf-tag{position:absolute;top:10px;right:42px;font:700 9px 'Space Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--pc);padding:3px 7px;border-radius:7px;background:color-mix(in srgb,var(--pc) 12%,transparent);border:.5px solid color-mix(in srgb,var(--pc) 40%,transparent)}
+.pf-tag2{color:#fff;background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.22)}
+.pf-mt{text-align:right;display:flex;flex-direction:column;margin-top:8px}.pf-mt small{font:600 9px 'Space Mono',monospace;letter-spacing:.1em;opacity:.4;text-transform:uppercase}.pf-mt b{font:600 12.5px 'Space Mono',monospace}
+.pf-ch{flex:none;width:18px;opacity:.35}.pf-ch svg{width:18px;height:18px}
+.pf-auto{border-style:dashed;background:rgba(255,255,255,.03)}
+.pf-note{display:flex;gap:10px;font-size:12.5px;line-height:1.5;color:rgba(243,238,228,.58);padding:6px 4px}.pf-note svg{flex:none;width:18px;height:18px;color:var(--pc);margin-top:1px}
+.pf-guide{padding:14px 16px;border-radius:20px;border:.5px solid color-mix(in srgb,var(--pc) 40%,transparent);background:color-mix(in srgb,var(--pc) 8%,transparent)}.pf-gh{font:700 10px 'Space Mono',monospace;letter-spacing:.14em;color:var(--pc);text-transform:uppercase;margin-bottom:6px}.pf-guide ol{margin:0;padding-inline-start:18px;font-size:13px;line-height:1.55;color:rgba(243,238,228,.82)}.pf-guide li{margin:4px 0}
+.pf-tk{border-radius:26px;color:#2a1d0c;background:linear-gradient(165deg,#f8efd9,#e8d6a9);position:relative;overflow:hidden;box-shadow:0 24px 40px -22px #000,inset 0 1px 0 #fff8}
+.pf-tkh{display:flex;justify-content:space-between;padding:18px 20px 8px}.pf-tkh small,.pf-kv small,.pf-al{display:block;font:700 9px 'Space Mono',monospace;letter-spacing:.16em;opacity:.5}.pf-tkh b{font:400 23px Georgia,serif}.pf-tot{text-align:right}
+.pf-tkm{display:flex;gap:16px;align-items:center;padding:6px 20px 16px}
+.pf-qr{flex:none;padding:8px;border-radius:16px;background:#fff;box-shadow:0 8px 20px -10px #0006}.pf-qr canvas{display:block;width:132px;height:132px}
+.pf-kv b{display:block;font-size:15px;font-weight:700;margin-bottom:9px}
+.pf-perf{position:relative;height:22px;display:flex;align-items:center}.pf-perf u{flex:1;border-top:2px dashed rgba(42,29,12,.28)}.pf-perf i{width:24px;height:24px;border-radius:50%;background:#150f0a;margin:0 -12px;flex:none}
+.pf-tkb{padding:6px 20px 18px}
+.pf-ad{display:flex;gap:8px;margin:6px 0 12px}.pf-ad input{flex:1;min-width:0;height:46px;border-radius:13px;border:0;background:rgba(42,29,12,.08);padding:0 12px;color:#2a1d0c;font:12px 'Space Mono',monospace}
+.pf-cp{flex:none;display:flex;align-items:center;gap:6px;padding:0 14px;border-radius:13px;border:0;background:#2a1d0c;color:#f8efd9;font:600 13px 'Space Grotesk',sans-serif;cursor:pointer}.pf-cp svg{width:16px;height:16px}
+.pf-wn{display:flex;gap:10px;padding:12px 12px;border-radius:14px;background:rgba(172,38,26,.09);border:.5px solid rgba(172,38,26,.25)}.pf-wi{flex:none;color:#a4261a}.pf-wi svg{width:18px;height:18px}
+.pf-wn ul{margin:0;padding-inline-start:16px;font-size:12.5px;line-height:1.5}.pf-wn li{margin:3px 0}.pf-wn b{color:#8f1f14}
+.pf-more{margin-top:8px;background:none;border:0;color:#6b4d16;font:600 12.5px 'Space Grotesk',sans-serif;padding:4px 0;cursor:pointer;text-decoration:underline}
+.pf-est{margin-top:10px;font-size:12.5px;line-height:1.5;color:#4a3513}
+.pf-ack{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5;color:rgba(243,238,228,.82);cursor:pointer;padding:2px 4px}.pf-ack input{flex:none;width:22px;height:22px;accent-color:var(--pc);margin-top:0}
+.pf-f{display:block}.pf-err{margin:0}
+.pf-bar{position:sticky;bottom:-24px;margin:6px -16px -24px;padding:12px 16px 20px;background:linear-gradient(180deg,transparent,#0c0907 40%);display:flex;gap:10px}
+.pf-btn{flex:1;height:54px;border-radius:18px;border:0;font:700 16px 'Space Grotesk',sans-serif;cursor:pointer;color:#0c0907;background:linear-gradient(180deg,color-mix(in srgb,var(--pc) 70%,#fff),var(--pc));box-shadow:0 12px 28px -12px var(--pc);display:flex;align-items:center;justify-content:center;gap:8px;transition:opacity .25s,transform .15s}
+.pf-btn:active{transform:scale(.98)}.pf-btn:disabled{opacity:.35;box-shadow:none}.pf-ghost{background:rgba(255,255,255,.07);color:#f3eee4;box-shadow:none;border:.5px solid rgba(255,255,255,.18);font:600 11.5px 'Space Mono',monospace;flex:1.15}.pf-ghost svg{width:16px;height:16px;flex:none}.pf-ghost span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-rd{display:flex;flex-direction:column;gap:12px;align-items:stretch}
+.pf-ring{position:relative;width:210px;height:210px;margin:6px auto 0}.pf-ring>svg{position:absolute;inset:0;width:100%;height:100%;stroke-width:3}
+.pf-ring .r0{stroke:rgba(255,255,255,.1);stroke-width:2}.pf-ring .r1{stroke:var(--pc);stroke-dasharray:300 560;transform-origin:150px 150px;animation:pfRot 2.6s linear infinite;filter:drop-shadow(0 0 8px var(--pc))}.pf-ring .r1.slow{animation-duration:7s}
+.pf-ring .r2{stroke:color-mix(in srgb,var(--pc) 35%,transparent);stroke-width:1.4;stroke-dasharray:2 9;transform-origin:150px 150px;animation:pfRot 30s linear infinite reverse}
+@keyframes pfRot{to{transform:rotate(360deg)}}
+.pf-core{position:absolute;inset:48px;border-radius:50%;display:grid;place-items:center;color:var(--pc);background:radial-gradient(circle at 30% 25%,color-mix(in srgb,var(--pc) 30%,transparent),color-mix(in srgb,var(--pc) 6%,transparent));border:.5px solid color-mix(in srgb,var(--pc) 45%,transparent);box-shadow:0 0 50px -8px var(--pc)}.pf-core svg{width:46px;height:46px}
+.pf-spin{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:var(--pc);animation:pfRot .8s linear infinite}
+.pf-c3{text-align:center;margin-top:2px}.pf-rd .pf-h{font-size:25px}
+.pf-st{display:flex;flex-direction:column;border-radius:20px;border:.5px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);padding:6px 14px}
+.pf-r{display:flex;gap:12px;align-items:center;padding:11px 0;border-top:.5px solid rgba(255,255,255,.08);opacity:.45}.pf-r:first-child{border-top:0}
+.pf-r i{flex:none;width:24px;height:24px;border-radius:50%;border:1.5px solid rgba(255,255,255,.3);display:grid;place-items:center}.pf-r i svg{width:14px;height:14px}
+.pf-r b{display:block;font-size:14px}.pf-r small{font-size:12px;opacity:.6}
+.pf-r.ok{opacity:1}.pf-r.ok i{background:var(--pc);border-color:var(--pc);color:#0c0907}
+.pf-r.act{opacity:1}.pf-r.act i{border-color:var(--pc);animation:pfPulse 1.6s ease-in-out infinite}
+@keyframes pfPulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--pc) 0%,transparent),0 0 14px var(--pc)}}
+.pf-lg{font:11.5px/1.9 'Space Mono',monospace;opacity:.7;padding:0 4px}.pf-lg b{color:var(--pc);font-weight:600}
+.pf-two{gap:10px}
+@media(prefers-reduced-motion:reduce){.pf-ring .r1,.pf-ring .r2,.pf-spin{animation:none}.pf-c{animation:none;opacity:1}}`;document.head.appendChild(st)}
+
 
 const PLAN_PRICE_DATA={
   Plus:{monthly:14.99,annual:10.49,annualTotal:125.88},
@@ -227,6 +513,7 @@ function pkPaneHTML(){
     <div class="pk-info">${pkIcon.lock}<span>Send exactly <b style="color:#fff">$${I.price.toFixed(2)}</b> in USDT, then paste the transaction ID (TXID) below.</span></div>
     <div><span class="pk-f">Transaction ID</span><input class="pk-in" id="pk-txid" placeholder="0x…" autocomplete="off" autocapitalize="off" spellcheck="false"></div>`;
   }
+  if(m.type==="wallet")return pkWalletHTML();
   if(m.type==="link"){
     if(PK.stage==="waiting")return `<div class="pk-wait"><div class="pk-spin"></div><div><b>Waiting for your payment</b><div style="opacity:.6;font-size:12.5px;margin-top:3px">Finish paying in the other tab, then come back and confirm.</div></div></div>
       <div class="pk-kv"><span>Reference</span><b>${pkEsc(PK.ref)}</b></div><button class="pk-cp" data-copy-text="${pkEsc(PK.ref)}" style="width:100%;justify-content:center">${pkIcon.copy}COPY REFERENCE</button>`;
@@ -243,8 +530,9 @@ function pkSelect(id){
   if(PK.busy)return;const m=PHR_PAY.methods.find(x=>x.id===id);if(!m||!pkLive(m))return;
   if(PK.method&&PK.method.id===id)return;
   pkHap("light");PK.method=m;PK.stage="idle";pkErr("");
+  if(m.type==="wallet"){document.querySelectorAll("#pk-ms .pk-m").forEach(b=>b.classList.toggle("on",b.dataset.id===id));pkFlowOpen();return}
   document.querySelectorAll("#pk-ms .pk-m").forEach(b=>b.classList.toggle("on",b.dataset.id===id));
-  pkSwap(pkPaneHTML(),()=>{if(m.type==="crypto"){const a=$pk("pk-addr");if(a)drawQR(a.value);const n=$pk("pk-net");if(n)n.onchange=()=>{a.value=WALLETS[n.value]||"";drawQR(a.value)}}});
+  pkSwap(pkPaneHTML(),pkBind);
   pkBtn();pkRenderTrust();
 }
 function pkRenderTrust(){const t=$pk("pk-trust");if(!t)return;const s=t.querySelector("span");if(s)s.textContent=PK.method&&PK.method.type==="crypto"?"Verified automatically on the blockchain":"Payments are confirmed before anything is activated"}
@@ -254,7 +542,7 @@ function pkBilling(an){
   const I=pkInfo(),el=$pk("pk-pn"),from=PK.price,to=I.price,t0=performance.now();
   pkRender(); // re-render summary & methods (keeps selection)
   const pn=$pk("pk-pn");if(pn){(function f(t){const p=Math.min(1,(t-t0)/450),e=1-Math.pow(1-p,3);pn.textContent="$"+(from+(to-from)*e).toFixed(2);if(p<1)requestAnimationFrame(f)})(t0)}
-  if(PK.method)pkSwap(pkPaneHTML(),()=>{if(PK.method.type==="crypto"){const a=$pk("pk-addr");if(a)drawQR(a.value)}});
+  if(PK.method)pkSwap(pkPaneHTML(),pkBind);
   try{window.PHR_PLANS&&PHR_PLANS.sync()}catch(e){}
   pkBtn();
 }
@@ -267,6 +555,7 @@ function pkErr(msg){const e=$pk("pk-err");if(!e)return;e.classList.remove("show"
 function pkValidate(){
   const m=PK.method;if(!m)return;
   if(m.type==="crypto"){const i=$pk("pk-txid");if(i){const v=i.value.trim();i.classList.toggle("good",TXID_PATTERN.test(v));i.classList.toggle("bad",v.length>8&&!TXID_PATTERN.test(v)&&v.length>=66)}}
+  if(m.type==="wallet"){const i=$pk("pk-txid"),o=pkWOpt();if(i&&o){const v=i.value.trim();i.classList.toggle("good",o.tx.test(v));i.classList.toggle("bad",v.length>8&&!o.tx.test(v)&&v.length>=64)}}
   pkBtn();
 }
 function pkBtn(){
@@ -276,6 +565,7 @@ function pkBtn(){
     if(m.type==="crypto"){const v=($pk("pk-txid")||{value:""}).value.trim();label=PK.busy?"Verifying on the blockchain…":"Confirm payment · $"+I.price.toFixed(2);dis=!TXID_PATTERN.test(v)}
     else if(m.type==="link"){label=PK.stage==="waiting"?(PK.busy?"Checking your payment…":"I have completed the payment"):"Continue to secure checkout · $"+I.price.toFixed(2);dis=false}
     else if(m.type==="manual"){label=PK.busy?"Sending…":"Submit payment for approval";dis=false}
+    else if(m.type==="wallet"){label=PK.busy?"Sending…":"Submit payment · $"+I.price.toFixed(2);dis=!pkWalletReady()}
   }
   b.textContent=label;b.disabled=dis||PK.busy&&false;if(PK.busy)b.disabled=false;
 }
@@ -285,6 +575,7 @@ function pkPrimary(){
   if(m.type==="crypto")return pkVerifyCrypto();
   if(m.type==="link")return PK.stage==="waiting"?pkVerifyRemote("link"):pkOpenLink();
   if(m.type==="manual")return pkSubmitManual();
+  if(m.type==="wallet")return pkSubmitWallet();
 }
 function pkRef(){return "PHR-"+Date.now().toString(36).toUpperCase()+"-"+Math.random().toString(36).slice(2,6).toUpperCase()}
 function pkPayload(extra){
@@ -376,11 +667,11 @@ function openTopupPayment(packKey){
   pkBuild();PK.key=null;PK.topup=packKey;pendingTopupKey=packKey;pendingPlan=pack.label;pkOpen();
 }
 function pkOpen(){
-  PK.color=PK.topup?"#E8C468":PLAN_COLOR[PK.key]||"#E8C468";PK.stage="idle";PK.busy=false;PK.ref=pkRef();PK.timers.forEach(clearTimeout);PK.timers=[];
+  PK.color=PK.topup?"#E8C468":PLAN_COLOR[PK.key]||"#E8C468";PK.stage="idle";PK.busy=false;PK.ref=pkRef();PK_W.sel=null;PK_W.ack=false;PK.timers.forEach(clearTimeout);PK.timers=[];
   const live=PHR_PAY.methods.filter(pkLive);PK.method=live.length===1?live[0]:null; // a single option is pre-selected
   $pk("pk-ok").classList.remove("show");$pk("pk-ok").innerHTML="";pkErr("");
   pkRender();$pk("pk-pane").innerHTML=pkPaneHTML();$pk("pk-paneW").style.height="";
-  if(PK.method&&PK.method.type==="crypto"){const a=$pk("pk-addr");if(a)setTimeout(()=>drawQR(a.value),30);const n=$pk("pk-net");if(n)n.onchange=()=>{a.value=WALLETS[n.value]||"";drawQR(a.value)}}
+  setTimeout(pkBind,30);
   pkBtn();
   const ov=$pk("payment-overlay");ov.classList.add("show");void ov.offsetWidth;requestAnimationFrame(()=>ov.classList.add("in"));
   $pk("pk-scroll").scrollTop=0;pkHap("light");
