@@ -82,6 +82,7 @@ if(!window.DOMPurify){window.DOMPurify={sanitize:function(h){return String(h).re
 <script src="keys.js" defer></script>
 <script src="premortem.js" defer></script>
 <script src="council.js" defer></script>
+<script src="pharma.js" defer></script>
 <script src="exportfile.js" defer></script>
 <script src="toolsmenu.js" defer></script>
 <script src="smart.js" defer></script>
@@ -4443,7 +4444,7 @@ const _phrCode=function(code,lang){
   if(!/^[\w+#.\-]{1,24}$/.test(lang))lang=""; // lang is interpolated into attributes/handlers of trusted markup — allow only safe characters
   const raw=typeof code==="object"?(code.text||""):(code||"");
   const str=String(raw);const lines=str.split("\n").length;const l=(lang||"code").toLowerCase();const enc=safeEnc(str);
-  if(l==="capture"&&window.PHR_CAPTURE)return PHR_CAPTURE.html(str);if(l==="premortem"&&window.PHR_PM)return PHR_PM.html(str);if(l==="council"&&window.PHR_COUNCIL)return PHR_COUNCIL.html(str);if((l==="imagine"||l==="image")&&window.PHR_IMG&&/"prompt"/.test(str))return PHR_IMG.html(str);
+  if(l==="capture"&&window.PHR_CAPTURE)return PHR_CAPTURE.html(str);if(l==="premortem"&&window.PHR_PM)return PHR_PM.html(str);if(l==="pharma"&&window.PHR_PHARMA)return PHR_PHARMA.html(str,!!window.PHR_STREAMING);if(l==="council"&&window.PHR_COUNCIL)return PHR_COUNCIL.html(str);if((l==="imagine"||l==="image")&&window.PHR_IMG&&/"prompt"/.test(str))return PHR_IMG.html(str);
   { let _k=window.PHRW&&PHRW.kindOf(l); if(!_k&&window.PHR_MODEL3D&&PHR_MODEL3D.sniff&&/^(json|js|javascript|text|txt|)$/i.test(l||"")&&PHR_MODEL3D.sniff(str))_k="model3d"; if(_k)return PHRW.html(_k,str,!!window.PHR_STREAMING); } // study artifacts (graph / sim / solution / quiz / flashcards)
   if(l==="svg"&&str.trim().startsWith("<svg")){
     return`<div class="design-card code-block-wrapper">
@@ -4619,6 +4620,7 @@ function stemGuide(chat,txt){
     if(CODE_RE.test((txt||"")+" "+String(chat.msgs.slice(-1)[0]?.uText||"")))g+="\n\n"+CODE_TEXT;
     if(!g.includes("pyrun")&&(/\b(python|pandas|numpy|csv|dataset|regression|correlation|simulate|monte carlo|integrate|derivative|solve|calculate|compute|statistics)\b|پایتون|محاسبه|حساب کن|تحلیل|داده|اکسل|رگرسیون|شبیه‌?سازی|\[pyrun/i.test((txt||"")+" "+recent)))g+="\n\n"+STEM_TEXT;
     if(!g.includes("```ask")&&/(\bflashcard|\bmemorize|\bmind ?map|knowledge map|\[deck\]|\[map\]|فلش|نقشه|حفظ|\bexperiment|\blab\b|volcano|titrat|\[lab state\]|آزمایش|آتشفشان|\bquiz\b|\bexam\b|\bplan\b|\bagent\b|\bremind|calendar|shortcut|\[agent\]|برنامه|یادآور|تقویم|مأموریت|پروژه|ask me|test me|\bsketch\b|\bdraw\b|\[ask result\]|\[exam result\]|آزمون|امتحان|بپرس|بکش|سوال بپرس|بسنج)/i.test((txt||"")+" "+recent))g+="\n\n"+STEM_TEXT;
+    if(window.PHR_PHARMA&&PHR_PHARMA.want((txt||"")+" "+recent))g+="\n\n"+PHR_PHARMA.PROMPT;
     return g;
   }catch(e){return ""}
 }

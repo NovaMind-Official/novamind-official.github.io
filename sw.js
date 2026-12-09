@@ -5,8 +5,8 @@
  * - Never touches API calls, POSTs, or anything else cross-origin (chat, payments, OAuth stay live).
  * Bump VERSION to force every device to drop old caches.
  */
-const VERSION = "phraortes-v2-113";
-const SHELL = ["./", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "security.js", "perf.js", "purify.min.js", "marked.min.js", "artifacts.js", "pylab.js", "coach.js", "mission.js", "lab.js", "docs.js", "research.js", "learn.js", "chartboard.js", "learner.js", "payment.js", "plans.js", "life.js", "databoard.js", "studio.js", "tasks.js","aura-stage.js","agent.js","hands.js", "wake.js", "board.js", "brain.js", "console.js", "imagine.js", "agentpro.js", "video.js", "capture.js", "agentpanel.js", "autopilot.js", "look.js", "keys.js", "premortem.js", "council.js", "gateway.js", "exportfile.js", "toolsmenu.js", "smart.js", "shadow.js", "acct2.js", "acct3.js", "code2.js", "share.js", "fx2.js", "acts2.js", "mfile.js", "projmem.js", "plan2.js", "dash2.js", "docstudio.js", "stepsui.js", "model3d.js", "studio2.js", "agent2.js","voice.js", "studio-frame.html", "katex.min.js", "mhchem.min.js", "katex.min.css"];
+const VERSION = "phraortes-v2-115";
+const SHELL = ["./", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "security.js", "perf.js", "purify.min.js", "marked.min.js", "artifacts.js", "pylab.js", "coach.js", "mission.js", "lab.js", "docs.js", "research.js", "learn.js", "chartboard.js", "learner.js", "payment.js", "plans.js", "life.js", "databoard.js", "studio.js", "tasks.js","aura-stage.js","agent.js","hands.js", "wake.js", "board.js", "brain.js", "console.js", "imagine.js", "agentpro.js", "video.js", "capture.js", "agentpanel.js", "autopilot.js", "look.js", "keys.js", "premortem.js", "council.js", "pharma.js", "gateway.js", "exportfile.js", "toolsmenu.js", "smart.js", "shadow.js", "acct2.js", "acct3.js", "code2.js", "share.js", "fx2.js", "acts2.js", "mfile.js", "projmem.js", "plan2.js", "dash2.js", "docstudio.js", "stepsui.js", "model3d.js", "studio2.js", "agent2.js","voice.js", "studio-frame.html", "katex.min.js", "mhchem.min.js", "katex.min.css"];
 const CDN_HOSTS = ["cdn.jsdelivr.net", "cdnjs.cloudflare.com", "fonts.googleapis.com", "fonts.gstatic.com"];
 
 self.addEventListener("install", (e) => {
@@ -58,6 +58,13 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.pathname.includes("/api/") || url.hostname.endsWith("workers.dev")) return;
+  /* the marketing site lives under /Phraortes/ on the same origin: never answer it with the app shell */
+  const _sc = new URL(self.registration.scope).pathname;
+  if (url.origin === self.location.origin && url.pathname.startsWith(_sc + "Phraortes")) return;
+  if (req.mode === "navigate" && url.origin === self.location.origin) {
+    const _p = url.pathname;
+    if (!(_p === _sc || _p === _sc + "index.html" || _p === _sc + "phraortes.html")) return;
+  }
   if (url.origin === self.location.origin) { e.respondWith(req.mode === "navigate" ? navFast(req) : staleWhileRevalidate(req)); return; }
   if (CDN_HOSTS.includes(url.hostname)) { e.respondWith(staleWhileRevalidate(req)); }
 });
