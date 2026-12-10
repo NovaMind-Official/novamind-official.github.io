@@ -242,7 +242,8 @@ function pfRadarTick(){}
 function pfBtn(){
   const b=$pk("pf-btn");if(!b||PF.step!==2)return;
   b.disabled=!pkWalletReady();b.classList.toggle("load",PF.busy);
-  b.textContent=PF.busy?"Sending…":"I've sent it · $"+pfPrice().toFixed(2);
+  const o=pkWOpt(),v=(($pk("pk-txid")||{}).value||"").trim();
+  b.textContent=PF.busy?"Sending…":!PK_W.ack?"Tick the box above first":!(o&&o.tx.test(v))?"Paste your TXID ("+(o?o.txHint:"")+")":"I've sent it · $"+pfPrice().toFixed(2);
 }
 function pfInput(e){
   if(PF.step!==2)return;
