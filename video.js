@@ -341,18 +341,18 @@
   function primeAudio() { /* must run inside a tap: iOS only unlocks audio there */
     try { var AC = W.AudioContext || W.webkitAudioContext; if (!AC) return; if (!SHARED_AC || SHARED_AC.state === "closed") SHARED_AC = new AC(); if (SHARED_AC.state !== "running") SHARED_AC.resume(); var b = SHARED_AC.createBuffer(1, 1, 22050), sr = SHARED_AC.createBufferSource(); sr.buffer = b; sr.connect(SHARED_AC.destination); sr.start(0) } catch (e) { }
   }
-  function Score(mood, dur) {
+  function Score(mood, dur, ext) {
     var AC = W.AudioContext || W.webkitAudioContext; if (!AC) return null;
-    var ac = SHARED_AC && SHARED_AC.state !== "closed" ? SHARED_AC : new AC(), dest = ac.createMediaStreamDestination(), master = ac.createGain(); master.gain.value = 0;
+    var ac = ext || (SHARED_AC && SHARED_AC.state !== "closed" ? SHARED_AC : new AC()), dest = ext ? ac.destination : ac.createMediaStreamDestination(), master = ac.createGain(); master.gain.value = 0;
     var lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1400; lp.Q.value = .4;
     var dl = ac.createDelay(1); dl.delayTime.value = .34; var fb = ac.createGain(); fb.gain.value = .36; var dlp = ac.createBiquadFilter(); dlp.type = "lowpass"; dlp.frequency.value = 1800; var wet = ac.createGain(); wet.gain.value = .45;
     lp.connect(master); lp.connect(dl); dl.connect(dlp); dlp.connect(fb); fb.connect(dl); dlp.connect(wet); wet.connect(master); master.connect(dest);
     var N = function (n) { return 440 * Math.pow(2, (n - 69) / 12) };
     var prog = { calm: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], epic: [[50, 53, 57], [46, 50, 53], [53, 57, 60], [48, 52, 55]], tense: [[48, 51, 55], [44, 48, 51], [46, 50, 53], [43, 46, 50]], bright: [[48, 52, 55], [55, 59, 62], [57, 60, 64], [53, 57, 60]] }[mood] || [[57, 60, 64]], bpm = mood === "epic" ? 84 : mood === "bright" ? 100 : mood === "tense" ? 76 : 0, bar = 4.2;
     return {
-      stream: dest.stream, ctx: ac,
+      stream: ext ? null : dest.stream, ctx: ac,
       start: function () {
-        try { ac.resume() } catch (e) { } var t0 = ac.currentTime + .05, i;
+        if (!ext) { try { ac.resume() } catch (e) { } } var t0 = ac.currentTime + .05, i;
         master.gain.setValueAtTime(0, t0); master.gain.linearRampToValueAtTime(.5, t0 + 1.6); master.gain.setValueAtTime(.5, t0 + Math.max(1.7, dur - 1.8)); master.gain.linearRampToValueAtTime(0, t0 + dur);
         lp.frequency.setValueAtTime(500, t0); lp.frequency.linearRampToValueAtTime(2400, t0 + dur * .7); lp.frequency.linearRampToValueAtTime(900, t0 + dur);
         for (i = 0; i * bar < dur; i++) {
@@ -362,7 +362,7 @@
         }
         if (bpm) { var step = 60 / bpm; for (i = 0; i * step < dur - .5; i++) if (i % 2 === 0 || mood === "bright") { var kt = t0 + 2 + i * step; if (kt > t0 + dur - 1) break; var o2 = ac.createOscillator(), g2 = ac.createGain(); o2.type = "sine"; o2.frequency.setValueAtTime(110, kt); o2.frequency.exponentialRampToValueAtTime(44, kt + .14); g2.gain.setValueAtTime(.0001, kt); g2.gain.exponentialRampToValueAtTime(.32, kt + .01); g2.gain.exponentialRampToValueAtTime(.0001, kt + .28); o2.connect(g2); g2.connect(master); o2.start(kt); o2.stop(kt + .3) } }
       },
-      stop: function () { try { master.gain.cancelScheduledValues(ac.currentTime); master.gain.setValueAtTime(0, ac.currentTime); master.disconnect(); if (ac !== SHARED_AC) ac.close() } catch (e) { } }
+      stop: function () { try { master.gain.cancelScheduledValues(ac.currentTime); master.gain.setValueAtTime(0, ac.currentTime); if (ext) return; master.disconnect(); if (ac !== SHARED_AC) ac.close() } catch (e) { } }
     }
   }
 
@@ -382,9 +382,113 @@
     } finally { clearTimeout(tm) }
   }
 
+  /* ───────────── Frame-exact export: WebCodecs (H.264 + AAC) → MP4 ─────────────
+     Renders every frame by time instead of recording the screen, so it cannot come out black
+     or depend on the tab staying awake. Falls back to the recorder when unsupported. */
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms) }) }
+  function cat(list) { var n = 0, i; for (i = 0; i < list.length; i++) n += list[i].length; var o = new Uint8Array(n), p = 0; for (i = 0; i < list.length; i++) { o.set(list[i], p); p += list[i].length } return o }
+  function u8(a) { return new Uint8Array(a) }
+  function u16(n) { return [n >> 8 & 255, n & 255] }
+  function u32(n) { return [n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255] }
+  function str4(s) { return [s.charCodeAt(0), s.charCodeAt(1), s.charCodeAt(2), s.charCodeAt(3)] }
+  function bx(type) { var parts = [].slice.call(arguments, 1).map(function (p) { return p instanceof Uint8Array ? p : u8(p) }), body = cat(parts); return cat([u8(u32(body.length + 8).concat(str4(type))), body]) }
+  function fb(type, ver, parts) { return bx.apply(null, [type, u8([ver, 0, 0, 0])].concat(parts)) }
+  function matrix() { return u8([].concat(u32(0x10000), u32(0), u32(0), u32(0), u32(0x10000), u32(0), u32(0), u32(0), u32(0x40000000))) }
+  function runs(vals) { var out = [], i = 0; while (i < vals.length) { var j = i; while (j < vals.length && vals[j] === vals[i]) j++; out.push([j - i, vals[i]]); i = j } return out }
+  /* v: {w,h,fps,desc,samples:[{d,key}]}  a: null | {sr,ch,asc,samples:[{d,dur}]} */
+  function muxMp4(v, a) {
+    var vN = v.samples.length, vTs = v.fps * 1000, vDur = vN * 1000, movMs = Math.round(vN / v.fps * 1000), aDur = 0;
+    if (a) { a.samples.forEach(function (s) { aDur += s.dur }); a.dur = aDur }
+    function trak(id, kind) {
+      var isV = kind === "v", s = isV ? v : a, n = s.samples.length, ts = isV ? vTs : a.sr, dur = isV ? vDur : Math.round(a.dur / 1e6 * a.sr);
+      var sizes = u8([].concat.apply([], s.samples.map(function (x) { return u32(x.d.length) })));
+      var deltas = isV ? s.samples.map(function () { return 1000 }) : s.samples.map(function (x) { return Math.round(x.dur / 1e6 * a.sr) });
+      var stts = fb("stts", 0, [u32(runs(deltas).length), u8([].concat.apply([], runs(deltas).map(function (r) { return u32(r[0]).concat(u32(r[1])) })))]);
+      var keys = []; if (isV) s.samples.forEach(function (x, i) { if (x.key) keys.push(i + 1) });
+      var entry;
+      if (isV) entry = bx("avc1", u8([0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0].concat(u16(v.w), u16(v.h), u32(0x480000), u32(0x480000), u32(0), [0, 1], new Array(32).fill(0), [0, 0x18, 0xff, 0xff])), bx("avcC", v.desc));
+      else {
+        var asc = a.asc, dsi = [5, asc.length].concat([].slice.call(asc)), dcd = [4, 13 + dsi.length, 0x40, 0x15, 0, 0, 0].concat(u32(0), u32(0), dsi), es = [3, 3 + dcd.length + 3, 0, 1, 0].concat(dcd, [6, 1, 2]);
+        entry = bx("mp4a", u8([0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0].concat(u16(a.ch), [0, 16, 0, 0, 0, 0], u16(a.sr), [0, 0])), fb("esds", 0, [u8(es)]))
+      }
+      var stbl = bx("stbl", fb("stsd", 0, [u8(u32(1)), entry]), stts, isV ? fb("stss", 0, [u8(u32(keys.length)), u8([].concat.apply([], keys.map(u32)))]) : u8([]), fb("stsc", 0, [u8([].concat(u32(1), u32(1), u32(n), u32(1)))]), fb("stsz", 0, [u8(u32(0)), u8(u32(n)), sizes]), fb("stco", 0, [u8(u32(1)), u8(u32(trak.off[kind] || 0))]));
+      var minf;
+      if (isV) minf = bx("minf", bx("vmhd", u8([0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0])), bx("dinf", fb("dref", 0, [u8(u32(1)), u8(u32(12).concat(str4("url "), [0, 0, 0, 1]))])), stbl);
+      else minf = bx("minf", bx("smhd", u8([0, 0, 0, 0, 0, 0, 0, 0])), bx("dinf", fb("dref", 0, [u8(u32(1)), u8(u32(12).concat(str4("url "), [0, 0, 0, 1]))])), stbl);
+      var tkhd = bx("tkhd", u8([0, 0, 0, 7].concat(u32(0), u32(0), u32(id), u32(0), u32(Math.round((isV ? vN / v.fps : a.dur / 1e6) * 1000)), u32(0), u32(0), [0, 0, 0, 0], isV ? [0, 0] : [1, 0], [0, 0]), matrix(), u8(isV ? u32(v.w << 16).concat(u32(v.h << 16)) : u32(0).concat(u32(0)))));
+      var mdhd = bx("mdhd", u8([0, 0, 0, 0].concat(u32(0), u32(0), u32(ts), u32(dur), [0x55, 0xc4, 0, 0])));
+      var hdlr = bx("hdlr", u8([0, 0, 0, 0].concat(u32(0), str4(isV ? "vide" : "soun"), u32(0), u32(0), u32(0), [0])));
+      return bx("trak", tkhd, bx("mdia", mdhd, hdlr, minf))
+    }
+    trak.off = {};
+    function moov() {
+      var mvhd = bx("mvhd", u8([0, 0, 0, 0].concat(u32(0), u32(0), u32(1000), u32(movMs), u32(0x10000), [1, 0, 0, 0], u32(0), u32(0)), matrix(), u8(new Array(24).fill(0)), u8(u32(a ? 3 : 2))));
+      return bx.apply(null, ["moov", mvhd, trak(1, "v")].concat(a ? [trak(2, "a")] : []))
+    }
+    var ftyp = bx("ftyp", u8(str4("isom").concat(u32(512), str4("isom"), str4("iso2"), str4("avc1"), str4("mp41")))), mlen = moov().length, base = ftyp.length + mlen + 8, vBytes = 0;
+    v.samples.forEach(function (x) { vBytes += x.d.length });
+    trak.off.v = base; trak.off.a = base + vBytes;
+    var mo = moov(), data = v.samples.map(function (x) { return x.d }).concat(a ? a.samples.map(function (x) { return x.d }) : []), dl = 0; data.forEach(function (d) { dl += d.length });
+    var mdatHead = u8(u32(dl + 8).concat(str4("mdat")));
+    return new Blob([ftyp, mo, mdatHead].concat(data), { type: "video/mp4" })
+  }
+  function copyBytes(b) { var o = new Uint8Array(b.byteLength || b.length); o.set(b instanceof ArrayBuffer ? new Uint8Array(b) : new Uint8Array(b.buffer || b, b.byteOffset || 0, b.byteLength)); return o }
+  async function produceWC(script, o, cv, hook) {
+    var VE = W.VideoEncoder, VF = W.VideoFrame; if (!VE || !VF) return undefined;
+    var w = cv.width & ~1, h = cv.height & ~1, fps = 30, bitrate = Math.round(w * h * fps * .2), cfg = null, cods = ["avc1.640028", "avc1.4d0028", "avc1.42001f"], i;
+    if (w !== cv.width || h !== cv.height) return undefined;
+    for (i = 0; i < cods.length && !cfg; i++) { try { var sp = await VE.isConfigSupported({ codec: cods[i], width: w, height: h, bitrate: bitrate, framerate: fps, latencyMode: "realtime", avc: { format: "avc" } }); if (sp && sp.supported) cfg = { codec: cods[i], width: w, height: h, bitrate: bitrate, framerate: fps, latencyMode: "realtime", avc: { format: "avc" } } } catch (e) { } }
+    if (!cfg) return undefined;
+    var wantA = !!o.music, SR = 44100;
+    if (wantA) {
+      if (!W.AudioEncoder || !W.AudioData || !W.OfflineAudioContext) return undefined;
+      try { var sa = await W.AudioEncoder.isConfigSupported({ codec: "mp4a.40.2", sampleRate: SR, numberOfChannels: 2, bitrate: 128000 }); if (!sa || !sa.supported) return undefined } catch (e) { return undefined }
+    }
+    var eng = new Engine(cv, script, { seed: o.seed }); if (hook.engine) hook.engine(eng);
+    var cancelled = false; hook.cancel = function () { cancelled = true };
+    var wl = null; try { if (navigator.wakeLock) wl = await navigator.wakeLock.request("screen") } catch (e) { }
+    var N = Math.max(2, Math.floor(eng.total * fps)), audio = null;
+    try {
+      if (wantA) {
+        hook.prog && hook.prog(0, "Composing the score…");
+        var oc = new W.OfflineAudioContext(2, Math.ceil(SR * eng.total), SR), sc = Score(script.mood, eng.total, oc); sc.start();
+        var buf = await oc.startRendering(), asamp = [], asc = null, aerr = null;
+        var ae = new W.AudioEncoder({ output: function (ch, meta) { if (!asc && meta && meta.decoderConfig && meta.decoderConfig.description) asc = copyBytes(meta.decoderConfig.description); var d = new Uint8Array(ch.byteLength); ch.copyTo(d); asamp.push({ d: d, dur: ch.duration || Math.round(1024 / SR * 1e6) }) }, error: function (e) { aerr = e } });
+        ae.configure({ codec: "mp4a.40.2", sampleRate: SR, numberOfChannels: 2, bitrate: 128000 });
+        var L = buf.getChannelData(0), R = buf.getChannelData(1), CH = SR;
+        for (i = 0; i < L.length; i += CH) { var n = Math.min(CH, L.length - i), pl = new Float32Array(n * 2); pl.set(L.subarray(i, i + n), 0); pl.set(R.subarray(i, i + n), n); var ad = new W.AudioData({ format: "f32-planar", sampleRate: SR, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(i / SR * 1e6), data: pl }); ae.encode(ad); ad.close() }
+        await Promise.race([ae.flush(), sleep(20000)]); try { ae.close() } catch (e) { }
+        if (aerr || !asamp.length) throw aerr || new Error("audio encode failed");
+        audio = { sr: SR, ch: 2, asc: asc || u8([0x12, 0x10]), samples: asamp }
+      }
+      var vs = [], desc = null, verr = null, poster = null;
+      var ve = new VE({ output: function (ch, meta) { if (!desc && meta && meta.decoderConfig && meta.decoderConfig.description) desc = copyBytes(meta.decoderConfig.description); var d = new Uint8Array(ch.byteLength); ch.copyTo(d); vs.push({ d: d, key: ch.type === "key" }) }, error: function (e) { verr = e } });
+      ve.configure(cfg);
+      var pf = Math.floor(Math.min(2.2, eng.total * .3) * fps), t00 = performance.now();
+      for (i = 0; i < N; i++) {
+        if (cancelled) { try { ve.close() } catch (e) { } return null }
+        if (verr) throw verr;
+        eng.frame(i / fps);
+        if (i === pf) { try { poster = cv.toDataURL("image/jpeg", .7) } catch (e) { } }
+        var fr = new VF(cv, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) }); ve.encode(fr, { keyFrame: i % 60 === 0 }); fr.close();
+        hook.prog && hook.prog((i + 1) / N);
+        var guard = 0; while (ve.encodeQueueSize > 6 && guard++ < 500) await sleep(4);
+        if (i % 3 === 0) await sleep(0)
+        if (performance.now() - t00 > 240000) throw new Error("rendering took too long")
+      }
+      await Promise.race([ve.flush(), sleep(20000)]); try { ve.close() } catch (e) { }
+      if (verr) throw verr; if (!desc || vs.length < N * .9) throw new Error("video encode failed");
+      var blob = muxMp4({ w: w, h: h, fps: fps, desc: desc, samples: vs }, audio);
+      if (blob.size < 6000) throw new Error("empty file");
+      return { blob: blob, mime: "video/mp4", ext: "mp4", poster: poster, interrupted: false }
+    } finally { try { wl && wl.release() } catch (e) { } }
+  }
+
   /* Render + record. Resolves {blob, mime, ext, poster}. */
   async function produce(script, o, cv, hook) {
-    hook = hook || {}; var eng = new Engine(cv, script, { seed: o.seed }), mime = pickMime(), score = o.music ? Score(script.mood, eng.total) : null, wl = null;
+    hook = hook || {};
+    if (!hook.noWC) { try { var wr = await produceWC(script, o, cv, hook); if (wr !== undefined) return wr } catch (e) { try { console.warn("[video] frame export failed, using the recorder:", e) } catch (e2) { } } }
+    var eng = new Engine(cv, script, { seed: o.seed }), mime = pickMime(), score = o.music ? Score(script.mood, eng.total) : null, wl = null;
     if (hook.engine) hook.engine(eng);
     try { if (navigator.wakeLock) wl = await navigator.wakeLock.request("screen") } catch (e) { }
     eng.frame(0);
@@ -406,7 +510,7 @@
         hook.prog && hook.prog(t / eng.total); requestAnimationFrame(loop)
       })()
     });
-    await new Promise(function (r) { setTimeout(r, 250) }); try { rec.stop() } catch (e) { } await done; if (score) score.stop();
+    await new Promise(function (r) { setTimeout(r, 250) }); try { rec.stop() } catch (e) { } await Promise.race([done, sleep(8000)]); if (score) score.stop();
     D.removeEventListener("visibilitychange", onVis); try { wl && wl.release() } catch (e) { } stream.getTracks().forEach(function (tk) { try { tk.stop() } catch (e) { } });
     if (cancelled) return null;
     var type = (rec.mimeType || mime || "video/webm").split(";")[0], blob = new Blob(chunks, { type: type });
@@ -497,7 +601,7 @@
         for (var s of imgs) { setStage("Making photo " + (++k) + " of " + imgs.length + "…", 14 + k * 8); try { s._bmp = await fetchPhoto(s.image, sz, o.seed + k) } catch (e) { s.bg = "gradient" } if (!UI.busy) return }
         script.scenes.forEach(function (s) { if (s.bg === "image" && !s._bmp) s.bg = "gradient" })
       }
-      setStage("Recording…", 30); hook.prog = function (f) { UI.pct = 30 + f * 68; var b = D.querySelector("#vsx .bar i"); if (b) b.style.width = Math.round(UI.pct) + "%"; var m = D.querySelector("#vsx .mn"); if (m) m.textContent = "Recording… " + Math.round(f * 100) + "%"; if (UI.cid) cardSet(UI.cid, "run", { t: "Recording…", p: UI.pct }) };
+      setStage("Recording…", 30); hook.prog = function (f, msg) { UI.pct = 30 + f * 68; var b = D.querySelector("#vsx .bar i"); if (b) b.style.width = Math.round(UI.pct) + "%"; var m = D.querySelector("#vsx .mn"); if (m) m.textContent = "Recording… " + Math.round(f * 100) + "%"; if (UI.cid) cardSet(UI.cid, "run", { t: "Recording…", p: UI.pct }) };
       UI.cancel = function () { if (hook.cancel) hook.cancel() };
       var r = await produce(script, o, cv, hook); UI.cancel = null; if (!UI.busy) return;
       if (!r) { UI.busy = false; view(); return }
@@ -505,10 +609,10 @@
       UI.res = { title: rec.title, poster: r.poster, url: r.blob ? URL.createObjectURL(r.blob) : "", blob: r.blob, ext: r.ext, mime: r.mime, fresh: true, id: rec.id, cid: UI.cid };
       if (UI.cid) cardSet(UI.cid, 'ok', { title: rec.title, poster: r.poster });
       if (r.interrupted) UI.err = "The screen was hidden while recording, so parts of the video may be frozen. Run it again and keep the screen open.";
-      if (r.blob) await libSave(rec);
+      if (r.blob) await Promise.race([libSave(rec), sleep(4000)]);
       if (false) 0;
     } catch (e) { UI.err = "Couldn't finish the video: " + str(e && e.message || e, 120); if (UI.cid) cardSet(UI.cid, "bad", { t: "Something went wrong while recording. Your idea is kept." }) }
-    UI.busy = false; UI.cancel = null; await refreshLib(); view();
+    UI.busy = false; UI.cancel = null; view(); await Promise.race([refreshLib(), sleep(3000)]); view();
   }
   function download() {
     var r = UI.res; if (!r || !r.blob) return; var a = D.createElement("a"); a.href = r.url; a.download = "phraortes-video." + r.ext; D.body.appendChild(a); a.click(); setTimeout(function () { a.remove() }, 3000)
@@ -560,5 +664,5 @@
     if (UI.res && UI.res.cid === c.getAttribute("data-cid") && c.classList.contains("ok")) { UI.open = true; ensure(); view(); return }
     open(c.getAttribute("data-vp"), false)
   });
-  W.PHR_VIDEO = { open: open, fromChat: fromChat, engine: { Engine: Engine, produce: produce, sanitize: sanitize, fallbackScript: fallbackScript, writeScript: writeScript, STYLES: STYLES, pickMime: pickMime } };
+  W.PHR_VIDEO = { open: open, fromChat: fromChat, engine: { muxMp4: muxMp4, produceWC: produceWC, Engine: Engine, produce: produce, sanitize: sanitize, fallbackScript: fallbackScript, writeScript: writeScript, STYLES: STYLES, pickMime: pickMime } };
 })();
