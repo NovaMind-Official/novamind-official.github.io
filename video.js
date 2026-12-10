@@ -32,7 +32,7 @@
     neon: { n: "Neon city", pal: ["#07061a", "#d0407e", "#5fe0ff"], bg: ["city", "grid", "city", "grid"], mood: "tense" },
     minimal: { n: "Minimal", pal: ["#0c0c10", "#5a5a6a", "#f2efe6"], bg: ["gradient", "gradient", "gradient", "gradient"], mood: "bright" }
   };
-  var BGS = ["cosmos", "city", "ocean", "aurora", "grid", "gradient", "image"];
+  var BGS = ["scene", "cosmos", "city", "ocean", "aurora", "grid", "gradient", "image"];
   var CAMS = ["push", "pull", "panl", "panr", "drift"], TXS = ["fade", "zoom", "wipe", "flash"], FXS = ["stars", "dust", "snow", "embers", "rain", "none"], MOODS = ["calm", "epic", "tense", "bright"];
   var FONT = "'Space Grotesk','Vazirmatn','SF Pro Display',-apple-system,system-ui,'Segoe UI',Tahoma,sans-serif";
   var SIZES = { "9:16": [720, 1280], "16:9": [1280, 720], "1:1": [960, 960] };
@@ -46,9 +46,11 @@
     if (js && js.palette && js.palette.length >= 3) { var p = js.palette.map(okHex); if (p[0] && p[1] && p[2]) out.pal = p.slice(0, 3) }
     var sc = (js && js.scenes && js.scenes.length ? js.scenes : []).slice(0, 9), want = Math.max(2, Math.round(L / 4.6));
     sc.forEach(function (s, i) {
-      var bg = pick(BGS, s && s.bg, S.bg[i % S.bg.length]);
-      if (bg === "image" && !o.photos) bg = S.bg[i % S.bg.length];
-      out.scenes.push({ d: cl(+s.d || 4.5, 2.5, 9), bg: bg, image: str(s.image, 400), title: str(s.title, 90), sub: str(s.sub, 140), tag: str(s.tag, 24), cam: pick(CAMS, s.cam, CAMS[i % 5]), tx: pick(TXS, s.tx, i % 3 === 2 ? "zoom" : "fade"), fx: pick(FXS, s.fx, "dust") });
+      var bg = pick(BGS, s && s.bg, "scene");
+      if (bg === "image" && !o.photos) bg = "scene";
+      var txt = (o.prompt || "") + " " + str(s.title, 90) + " " + str(s.sub, 140), scn = sanitizeScene(s && s.scene && (s.scene.actors || s.scene.set) ? s.scene : null, o.seed + i * 7);
+      if (!(s && s.scene && (s.scene.actors && s.scene.actors.length || s.scene.props && s.scene.props.length))) scn = autoScene(o.prompt || txt, i, o.seed || 1);
+      out.scenes.push({ _scene: scn, d: cl(+s.d || 4.5, 2.5, 9), bg: bg, image: str(s.image, 400), title: str(s.title, 90), sub: str(s.sub, 140), tag: str(s.tag, 24), cam: pick(CAMS, s.cam, CAMS[i % 5]), tx: pick(TXS, s.tx, i % 3 === 2 ? "zoom" : "fade"), fx: pick(FXS, s.fx, "dust") });
     });
     if (out.scenes.length < 2) return null;
     var tr = .8, n = out.scenes.length, sum = out.scenes.reduce(function (a, s) { return a + s.d }, 0) - tr * (n - 1), k = L / sum;
@@ -56,9 +58,9 @@
     return out;
   }
   function fallbackScript(prompt, o) {
-    var S = STYLES[o.style] || STYLES.cinematic, fa = isRTL(prompt), n = Math.max(2, Math.round(o.len / 4.6)), p = str(prompt, 80);
+    o.prompt = prompt; var S = STYLES[o.style] || STYLES.cinematic, fa = isRTL(prompt), n = Math.max(2, Math.round(o.len / 4.6)), p = str(prompt, 80);
     var gen = fa ? [["شروع", p], ["ساختن", "قدم به قدم، با دقت"], ["جزئیات", "هر لحظه معنی دارد"], ["آینده", "ایده‌ات زنده می‌شود"], ["حالا", "نوبت توست"]] : [["Begin", p], ["Make", "Step by step, with care"], ["Detail", "Every moment matters"], ["Beyond", "Your idea comes alive"], ["Now", "Your turn"]];
-    var sc = []; for (var i = 0; i < n; i++) { var g = gen[Math.min(i, gen.length - 1)]; if (i === n - 1) g = gen[4]; sc.push({ d: 4.6, bg: S.bg[i % 4], title: i === 0 ? p : "*" + g[0] + "*", sub: i === 0 ? "" : g[1], tag: "", cam: CAMS[i % 5], tx: i % 3 === 2 ? "zoom" : "fade", fx: "dust" }) }
+    var sc = []; for (var i = 0; i < n; i++) { var g = gen[Math.min(i, gen.length - 1)]; if (i === n - 1) g = gen[4]; sc.push({ d: 4.6, bg: "scene", title: i === 0 ? p.split(" ").slice(0, 8).join(" ") : "*" + g[0] + "*", sub: i === 0 ? "" : g[1], tag: "", cam: CAMS[i % 5], tx: i % 3 === 2 ? "zoom" : "fade", fx: "dust" }) }
     return sanitize({ title: p, mood: S.mood, scenes: sc }, o);
   }
   async function aiCall(sys, usr) {
@@ -74,10 +76,12 @@
     if (end < 0) return null; try { return JSON.parse(t.slice(a, end + 1)) } catch (e) { return null }
   }
   async function writeScript(prompt, o) {
+    o.prompt = prompt;
     var n = Math.max(2, Math.round(o.len / 4.6)), S = STYLES[o.style] || STYLES.cinematic;
-    var sys = "You are a film director and motion designer. Turn the idea into a short video storyboard. Reply with ONE JSON object only, no prose.\n" +
-      'Schema: {"title":"short title","mood":"calm|epic|tense|bright","palette":["#darkbg","#accent","#highlight"],"scenes":[{"d":4.5,"bg":"cosmos|city|ocean|aurora|grid|gradient' + (o.photos ? "|image" : "") + '","title":"headline, max 9 words; wrap ONE key word in *asterisks*","sub":"one supporting line, max 14 words","tag":"1-2 word label","cam":"push|pull|panl|panr|drift","tx":"fade|zoom|wipe|flash","fx":"stars|dust|snow|embers|rain|none"' + (o.photos ? ',"image":"detailed photographic prompt, only when bg is image"' : "") + "}]}\n" +
-      "Rules: exactly " + n + " scenes, d between 3 and 6 seconds. A clear arc: hook → development → payoff. Choose backdrops that fit the subject (cosmos = AI/space/ideas, city = tech/business/night, ocean = calm/travel/nature, aurora = wonder/cold/north, grid = retro/digital/music, gradient = clean/minimal). Write ALL on-screen text in the same language as the idea. Palette must suit the style: " + S.n + ". Never put the same bg in more than two scenes.";
+    var SCH = '{"title":"short title","mood":"calm|epic|tense|bright","palette":["#darkbg","#accent","#highlight"],"scenes":[{"d":4.5,"bg":"scene' + (o.photos ? "|image" : "") + '|cosmos|city|ocean|aurora|grid|gradient","title":"caption, max 8 words; wrap ONE key word in *asterisks*","sub":"optional short line, max 12 words","tag":"1-2 word label","cam":"push|pull|panl|panr|drift","tx":"fade|zoom|wipe|flash","fx":"stars|dust|snow|embers|rain|none",' +
+      '"scene":{"set":"snow|meadow|beach|city|room|space|ocean|forest|mountain|desert|lab","time":"day|dusk|night|dawn|storm","zoom":1,"focus":0.5,"actors":[{"k":"adult|child|elder|teen|dog|cat|robot|astronaut|bird","a":"stand|walk|run|throw|wave|jump|sit|dance|read|build|point|hug","x":0.5,"d":0.6,"c":"#coat colour","f":1}],"props":[{"k":"tree|pine|house|snowman|tent|fire|bench|lamp|balloon|kite|boat|car|flag|gift|rocket|laptop|tower","x":0.5,"d":0.3,"s":1}]}' + (o.photos ? ',"image":"only if bg is image: detailed photographic prompt of this exact shot"' : "") + "}]}\n";
+    var sys = "You are a film director. Turn the idea into a short video storyboard that SHOWS the idea itself: every scene is a different moment of the story, drawn as an animated illustration from the \"scene\" description (who is there, where, what they are doing). Reply with ONE JSON object only, no prose.\nSchema: " + SCH +
+      "Rules: exactly " + n + " scenes, d between 3 and 6 seconds. Use bg \"scene\" for almost every scene so the viewer SEES the story (use the abstract backdrops only for a title card or a metaphor). Be LITERAL: if the idea says a family plays snowball with neighbours, draw set snow, several actors (adults, children, a teen, maybe a dog) with a:\"throw\"/\"jump\"/\"run\"/\"wave\", positioned x 0.1-0.9 and depth d 0.2-0.9 (0 far, 1 near, nearer = bigger), with pines, houses, a snowman as props. Vary shots across scenes: wide establishing (zoom 1, 4-7 actors), medium (zoom 1.3-1.6, focus on the main actors), close (zoom 1.7-2, 1-2 actors), then a warm payoff. Keep the same characters (same colours c) across scenes. Never put people on set ocean (use beach for people, ocean only for boats/sea views). Pick time of day that fits the mood (dusk/dawn for warmth, night for magic). Captions are short and sit at the bottom, they must NOT replace the picture. Write ALL captions in the same language as the idea. Palette must suit the style: " + S.n + ".";
     try {
       var r = await aiCall(sys, "Idea: " + prompt + "\nStyle: " + S.n + "\nTotal length: about " + o.len + " seconds.");
       var sc = sanitize(jparse(r), o); if (sc) return sc;
@@ -249,6 +253,162 @@
   /* gradient.draw uses this.b when called as fallback from image — give image its own blobs */
   BD.image.prep0 = BD.image.prep; BD.image.prep = function (S, sc) { BD.gradient.prep.call(this, S); this.img = sc && sc._bmp };
 
+  /* ───────────── Diorama: illustrated scenes drawn from a description ─────────────
+     The storyboard describes WHAT happens (setting, time of day, who is there, what they do, props);
+     this draws it as a layered, animated paper-cut illustration, so the video shows the idea itself. */
+  var SETS = ["snow", "meadow", "beach", "city", "room", "space", "ocean", "forest", "mountain", "desert", "lab"], TIMES = ["day", "dusk", "night", "dawn", "storm"],
+    KINDS = ["adult", "child", "elder", "teen", "dog", "cat", "robot", "astronaut", "bird"], ACTS = ["stand", "walk", "run", "throw", "wave", "jump", "sit", "dance", "read", "build", "point", "hug"],
+    PROPS = ["tree", "pine", "house", "snowman", "tent", "fire", "bench", "lamp", "balloon", "kite", "boat", "car", "flag", "gift", "rocket", "laptop", "tower"],
+    COATS = ["#e8453c", "#2f7de1", "#f2b632", "#3cb371", "#9b59d0", "#ef7f3b", "#e0527f", "#2bb6b0"], SKINS = ["#f2c9a5", "#e0a97c", "#c68a5c", "#8d5a3a", "#ffd9bf"], HAIRS = ["#2b1b12", "#4a2c17", "#c9a227", "#8a3b1d", "#1b1b1f", "#d9d9d9"];
+  var SKY = {
+    day: { t: "#58aef0", b: "#d6efff", sun: 1, amb: [255, 255, 255, 0] }, dusk: { t: "#3b2a73", b: "#ff9a62", sun: 1, amb: [255, 140, 90, .14] },
+    night: { t: "#050a24", b: "#22346d", sun: 0, amb: [40, 60, 140, .32] }, dawn: { t: "#34437a", b: "#ffb88e", sun: 1, amb: [255, 190, 150, .1] }, storm: { t: "#262d3b", b: "#6b7487", sun: 0, amb: [30, 40, 60, .2] }
+  };
+  var SKYSNOW = { day: { t: "#8fb8d8", b: "#eef6fb" }, dusk: { t: "#4a3a80", b: "#ffb08a" }, night: { t: "#070d2a", b: "#2a3f7a" }, dawn: { t: "#5a6a9a", b: "#ffd3b0" }, storm: { t: "#4a5568", b: "#aab4c2" } };
+  var GROUND = { snow: ["#f4f9fd", "#c9dcec"], meadow: ["#74c35c", "#3d8c3f"], beach: ["#f3deae", "#e0c080"], city: ["#4a4d58", "#2c2e36"], room: ["#b98a5a", "#7a5430"], space: ["#9a9aa6", "#50505c"], ocean: ["#2aa6c8", "#0b4f78"], forest: ["#3e8a45", "#1f5a2c"], mountain: ["#8b96a0", "#4d5862"], desert: ["#ecc07a", "#cf9a52"], lab: ["#e6ecf2", "#aeb9c6"] };
+  function darker(hex, k) { return rgb(mixc(h2r(hex), [0, 0, 0], k)) }
+  function lighter(hex, k) { return rgb(mixc(h2r(hex), [255, 255, 255], k)) }
+  function cap(g, x0, y0, x1, y1, w, col) { g.strokeStyle = col; g.lineWidth = w; g.lineCap = "round"; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke() }
+  function sanitizeScene(sc, seed) {
+    sc = sc || {}; var r = RS(seed + 5), set = pick(SETS, String(sc.set || "").toLowerCase(), "meadow"), tm = pick(TIMES, String(sc.time || "").toLowerCase(), "day"), out = { set: set, time: tm, actors: [], props: [], zoom: cl(+sc.zoom || 1, 1, 2.1), fx: pick(FXS, sc.fx, set === "snow" ? "snow" : "none"), focus: cl(sc.focus == null ? .5 : +sc.focus, 0, 1), seed: seed };
+    (sc.actors || []).slice(0, 8).forEach(function (a, i) {
+      a = a || {}; var k = pick(KINDS, String(a.k || a.kind || "adult").toLowerCase(), "adult");
+      out.actors.push({ k: k, c: okHex(a.c) || COATS[(i * 3 + (seed % 5)) % COATS.length], a: pick(ACTS, String(a.a || a.act || "stand").toLowerCase(), "stand"), x: cl(a.x == null ? (i + 1) / (Math.min(8, sc.actors.length) + 1) : +a.x, .04, .96), d: cl(a.d == null ? .35 + r() * .5 : +a.d, 0, 1), f: +a.f < 0 ? -1 : 1, i: i });
+    });
+    (sc.props || []).slice(0, 10).forEach(function (p, i) { p = typeof p === "string" ? { k: p } : (p || {}); var k = pick(PROPS, String(p.k || "").toLowerCase(), null); if (k) out.props.push({ k: k, x: cl(p.x == null ? r() : +p.x, 0, 1), d: cl(p.d == null ? r() * .5 : +p.d, 0, 1), s: cl(+p.s || 1, .4, 2.4), c: okHex(p.c), i: i }) });
+    return out;
+  }
+  /* keyword fallback when the AI gave no scene description */
+  function autoScene(text, i, seed) {
+    var t = String(text || "").toLowerCase(), has = function (re) { return re.test(t) }, set = has(/snow|winter|ski|ice|برف|زمستان|یخ/) ? "snow" : has(/beach|sea|summer|sand|ساحل|دریا|تابستان/) ? "beach" : has(/city|street|urban|car|شهر|خیابان|ماشین/) ? "city" : has(/space|star|planet|rocket|astronaut|فضا|ستاره|سیاره|موشک/) ? "space" : has(/forest|jungle|woods|جنگل/) ? "forest" : has(/mountain|hike|climb|کوه|کوهنوردی/) ? "mountain" : has(/desert|camel|کویر|صحرا|شتر/) ? "desert" : has(/home|room|kitchen|study|office|اتاق|خانه|آشپزخانه|درس|دفتر/) ? "room" : has(/lab|science|robot|ai\b|آزمایشگاه|علم|ربات|هوش/) ? "lab" : has(/ocean|boat|ship|اقیانوس|قایق|کشتی/) ? "ocean" : "meadow";
+    var tm = has(/night|moon|شب|ماه/) ? "night" : has(/sunset|evening|dusk|غروب|عصر/) ? "dusk" : has(/morning|sunrise|dawn|صبح|طلوع/) ? "dawn" : has(/storm|rain|طوفان|باران/) ? "storm" : "day";
+    var acts = has(/snowball|throw|گلوله|پرت/) ? "throw" : has(/run|race|دو|مسابقه/) ? "run" : has(/dance|party|رقص|جشن/) ? "dance" : has(/read|study|book|خواند|مطالعه|کتاب/) ? "read" : has(/jump|play|پرید|بازی/) ? "jump" : "wave";
+    var fam = has(/family|parents|mom|dad|خانواده|پدر|مادر/), kids = has(/kid|child|children|son|daughter|بچه|کودک|فرزند/) || fam, dog = has(/dog|puppy|سگ/), nb = has(/neighbo|friends|team|همسایه|دوست|تیم/);
+    var A = [{ k: "adult", a: acts, x: .22, d: .7 }, { k: "adult", a: acts === "read" ? "read" : "wave", x: .5, d: .55 }];
+    if (kids) A.push({ k: "child", a: acts === "read" ? "read" : "jump", x: .38, d: .8 }); if (nb) A.push({ k: "teen", a: acts, x: .78, d: .5 }, { k: "child", a: acts, x: .64, d: .35 }); if (dog) A.push({ k: "dog", a: "run", x: .6, d: .85 });
+    if (!fam && !kids && !nb) A = [{ k: "adult", a: acts, x: .5, d: .7 }];
+    var P = set === "snow" ? ["pine", "pine", "house", "snowman"] : set === "beach" ? ["boat", "flag"] : set === "city" ? ["tower", "lamp", "car"] : set === "space" ? ["rocket"] : set === "room" ? ["laptop", "lamp"] : set === "forest" ? ["tree", "tree", "tent", "fire"] : set === "mountain" ? ["pine", "tent", "flag"] : set === "desert" ? ["tent", "flag"] : set === "ocean" ? ["boat"] : ["tree", "house", "tree", "kite"];
+    var rr = RS(seed + i * 11 + 3); A.forEach(function (a, j) { a.x = cl(a.x + (rr() - .5) * .12, .06, .94) }); var shots = [1, 1.25, 1.55, 1.2, 1];
+    return sanitizeScene({ set: set, time: tm, actors: A.slice(i % 2 ? 1 : 0, 6), props: P.map(function (k, j) { return { k: k, x: (j + .5) / P.length + (rr() - .5) * .1, d: rr() * .4 } }), zoom: shots[i % shots.length], focus: .3 + rr() * .4 }, seed + i);
+  }
+  BD.scene = {
+    prep: function (S, sc) { this.sp = (sc && sc._scene) || sanitizeScene(null, S.seed); this.r = RS(S.seed + 9); var r = RS(S.seed + 41), i; this.stars = []; for (i = 0; i < 90; i++) this.stars.push([r(), r() * .6, .5 + r() * 1.3, r() * 6.3]); this.clouds = []; for (i = 0; i < 6; i++) this.clouds.push([r(), .06 + r() * .26, .6 + r() * .9, .02 + r() * .03]); this.hills = [r() * 9, r() * 9, r() * 9] },
+    draw: function (g, t, p, pan, S) {
+      var sp = this.sp, w = S.w, h = S.h, U = S.U, set = sp.set, tm = sp.time, sk = SKY[tm], snowy = set === "snow", hz = h * (set === "room" ? .56 : set === "space" ? .6 : .5), self = this, sky = { t: (snowy ? SKYSNOW[tm].t : sk.t), b: (snowy ? SKYSNOW[tm].b : sk.b) }, night = tm === "night", gr = GROUND[set];
+      g.save(); g.translate(w / 2, h * .66); g.scale(sp.zoom, sp.zoom); g.translate(-sp.focus * w, -h * .66); var X0 = -w * .7, X1 = w * 1.7;
+      /* sky */
+      var q = vgrad(g, 0, -h * .5, 0, hz, [[0, sky.t], [1, sky.b]]); g.fillStyle = q; g.fillRect(X0, -h * .6, X1 - X0, hz + h * .6 + 2);
+      if (night || set === "space") { this.stars.forEach(function (s) { g.fillStyle = "rgba(255,255,255," + (.35 + .5 * Math.abs(Math.sin(t * 1.3 + s[3]))) + ")"; g.beginPath(); g.arc(s[0] * w * 1.4 - w * .2 + pan.x * .1, s[1] * hz * 1.3 - h * .12, s[2] * U / 720 * 1.3, 0, 6.3); g.fill() }) }
+      var sx = w * (.72 + (tm === "dawn" ? -.4 : 0)) + pan.x * .15, sy = hz * (tm === "day" ? .4 : tm === "dusk" || tm === "dawn" ? .86 : .35);
+      if (sk.sun && set !== "space") { var gl = g.createRadialGradient(sx, sy, 0, sx, sy, U * .5); gl.addColorStop(0, "rgba(255,244,205,.9)"); gl.addColorStop(.18, "rgba(255,214,140,.45)"); gl.addColorStop(1, "rgba(255,200,120,0)"); g.fillStyle = gl; g.fillRect(sx - U, sy - U, U * 2, U * 2); g.fillStyle = "#fff6d8"; g.beginPath(); g.arc(sx, sy, U * .055, 0, 6.3); g.fill() }
+      else if (night || set === "space") { g.fillStyle = "#f4f1e4"; g.beginPath(); g.arc(sx, sy, U * .05, 0, 6.3); g.fill(); g.fillStyle = "rgba(0,0,0,.08)"; g.beginPath(); g.arc(sx - U * .015, sy - U * .008, U * .012, 0, 6.3); g.fill(); g.beginPath(); g.arc(sx + U * .014, sy + U * .014, U * .008, 0, 6.3); g.fill() }
+      if (set === "space") { var pc = g.createRadialGradient(w * .3, hz * .5, 0, w * .3, hz * .5, U * .3); pc.addColorStop(0, "#9fd0ff"); pc.addColorStop(.7, "#3b6fc4"); pc.addColorStop(1, "#14275c"); g.fillStyle = pc; g.beginPath(); g.arc(w * .3 + pan.x * .08, hz * .5, U * .2, 0, 6.3); g.fill() }
+      if (tm !== "night" && set !== "space") { this.clouds.forEach(function (c) { var cx = ((c[0] + t * c[3] * .1) % 1.4 - .2) * w * 1.3, cy = c[1] * hz, s = U * .08 * c[2]; g.fillStyle = tm === "storm" ? "rgba(70,78,92,.85)" : tm === "dusk" || tm === "dawn" ? "rgba(255,226,200,.75)" : "rgba(255,255,255,.88)"; g.beginPath(); g.ellipse(cx, cy, s * 1.7, s * .62, 0, 0, 6.3); g.fill(); g.beginPath(); g.ellipse(cx - s, cy + s * .12, s, s * .46, 0, 0, 6.3); g.fill(); g.beginPath(); g.ellipse(cx + s * 1.05, cy + s * .1, s * 1.1, s * .5, 0, 0, 6.3); g.fill() }) }
+      /* far layer */
+      var far = function (seedI, base, amp, col, par, snowCap) { var pts = [], n = 28, i; g.beginPath(); g.moveTo(X0, hz + 2); for (i = 0; i <= n; i++) { var x = X0 + (X1 - X0) * i / n, y = base - (Math.sin(x * .004 * (1 + seedI * .3) + self.hills[seedI % 3]) * .5 + .5) * amp - Math.abs(Math.sin(x * .011 + seedI * 3)) * amp * .35; pts.push([x + pan.x * par, y]); g.lineTo(x + pan.x * par, y) } g.lineTo(X1, hz + 2); g.closePath(); g.fillStyle = col; g.fill(); if (snowCap) { g.fillStyle = "rgba(255,255,255,.92)"; for (i = 1; i < pts.length - 1; i++) if (pts[i][1] < pts[i - 1][1] && pts[i][1] < pts[i + 1][1] && pts[i][1] < base - amp * .55) { var a = pts[i]; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(a[0] - U * .05, a[1] + U * .05); g.lineTo(a[0] - U * .015, a[1] + U * .035); g.lineTo(a[0] + U * .01, a[1] + U * .06); g.lineTo(a[0] + U * .05, a[1] + U * .05); g.closePath(); g.fill() } } };
+      var bgc = function (k) { return rgb(mixc(h2r(sky.b), h2r(k), .62)) };
+      if (set === "snow" || set === "mountain") { far(0, hz, U * .24, bgc("#6f8db0"), .15, true); far(1, hz + 4, U * .15, bgc("#4f6d94"), .3, true); }
+      else if (set === "meadow" || set === "forest") { far(0, hz, U * .13, bgc("#6aa86a"), .15); far(1, hz + 3, U * .08, bgc("#4d8f55"), .3); }
+      else if (set === "desert") { far(0, hz, U * .1, bgc("#e2b072"), .15); far(2, hz + 3, U * .06, bgc("#d49b57"), .3) }
+      else if (set === "city") { var r2 = RS(sp.seed + 17), bx; for (bx = X0; bx < X1; bx += U * .055) { var bw = U * (.04 + r2() * .06), bh = U * (.1 + r2() * .34); g.fillStyle = bgc(r2() < .5 ? "#3d4660" : "#4d5878"); g.fillRect(bx + pan.x * .2, hz - bh, bw, bh + 2); if (tm !== "day") { for (var wy = hz - bh + U * .015; wy < hz - U * .012; wy += U * .026) for (var wx = bx + U * .008; wx < bx + bw - U * .01; wx += U * .018) if (hash(wx, wy) > .55) { g.fillStyle = "rgba(255,226,150," + (.55 + .3 * hash(wy, wx)) + ")"; g.fillRect(wx + pan.x * .2, wy, U * .008, U * .012) } } bx += bw * .3 } }
+      else if (set === "room") { g.fillStyle = "#d9c7ad"; g.fillRect(X0, -h * .6, X1 - X0, hz + h * .6); g.fillStyle = "rgba(0,0,0,.05)"; for (var s2 = X0; s2 < X1; s2 += U * .12) g.fillRect(s2, -h * .6, U * .004, hz + h * .6); var ww = U * .34, wx0 = w * .62 + pan.x * .2, wy0 = hz - U * .46; g.fillStyle = "#f4f1ea"; g.fillRect(wx0 - 6, wy0 - 6, ww + 12, U * .34 + 12); g.fillStyle = tm === "night" ? "#10183c" : "#9ed3f5"; g.fillRect(wx0, wy0, ww, U * .34); g.fillStyle = "#f4f1ea"; g.fillRect(wx0 + ww / 2 - 3, wy0, 6, U * .34); g.fillRect(wx0, wy0 + U * .17 - 3, ww, 6) }
+      else if (set === "lab") { g.fillStyle = "#dfe7ef"; g.fillRect(X0, -h * .6, X1 - X0, hz + h * .6); g.fillStyle = "rgba(60,100,160,.1)"; for (var s3 = X0; s3 < X1; s3 += U * .2) g.fillRect(s3, -h * .6, U * .006, hz + h * .6); for (var k3 = 0; k3 < 3; k3++) { var mx0 = w * (.12 + k3 * .3) + pan.x * .2; g.fillStyle = "#1b2740"; g.fillRect(mx0, hz - U * .4, U * .22, U * .14); g.fillStyle = "rgba(95,224,255," + (.55 + .25 * Math.sin(t * 2 + k3)) + ")"; g.fillRect(mx0 + 5, hz - U * .4 + 5, U * .22 - 10, U * .14 - 10) } }
+      else if (set === "beach" || set === "ocean") { }
+      /* ground */
+      var gq = vgrad(g, 0, hz, 0, h * 1.05, [[0, gr[0]], [1, gr[1]]]); g.fillStyle = gq; g.fillRect(X0, hz, X1 - X0, h * 1.1 - hz);
+      if (set === "ocean" || set === "beach") { var sea = set === "beach" ? hz + (h - hz) * .22 : h * 1.1; var sq = vgrad(g, 0, hz, 0, sea, [[0, "#52c4e0"], [1, "#1a82b0"]]); g.fillStyle = sq; g.fillRect(X0, hz, X1 - X0, sea - hz); g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = U * .004; for (var wv = 0; wv < 9; wv++) { var wy2 = hz + (sea - hz) * (wv + 1) / 10; g.beginPath(); for (var wxx = X0; wxx < X1; wxx += U * .04) g.lineTo(wxx + pan.x * .5, wy2 + Math.sin(wxx * .02 + t * (1.2 + wv * .1) + wv) * U * .006 * (wv + 1) * .4); g.stroke() } if (set === "beach") { g.fillStyle = "rgba(255,255,255,.6)"; g.beginPath(); g.moveTo(X0, sea); for (var wxy = X0; wxy < X1; wxy += U * .03) g.lineTo(wxy, sea + Math.sin(wxy * .03 + t * 1.5) * U * .008); g.lineTo(X1, sea + U * .02); g.lineTo(X0, sea + U * .02); g.fill() } }
+      if (set === "city") { g.fillStyle = "rgba(255,230,160,.5)"; for (var ln = X0; ln < X1; ln += U * .22) g.fillRect(ln, hz + (h - hz) * .62, U * .12, U * .008) }
+      if (set === "snow") { g.fillStyle = "rgba(120,160,200,.16)"; for (var dd = 0; dd < 6; dd++) { g.beginPath(); g.ellipse(w * (dd * .21 + .02) + pan.x * .6, hz + (h - hz) * (.25 + hash(dd, 3) * .6), U * (.1 + hash(dd, 5) * .1), U * .018, 0, 0, 6.3); g.fill() } }
+      /* things on the ground, back to front */
+      var items = []; sp.props.forEach(function (o) { items.push({ d: o.d, o: o, prop: 1 }) }); sp.actors.forEach(function (a) { items.push({ d: a.d, o: a }) }); items.sort(function (a, b) { return a.d - b.d });
+      var gy = function (d) { return hz + (h - hz) * (.1 + .78 * d) }, sc0 = function (d) { return U * (.15 + .34 * d) }, ac = this.sp.actors, glow = tm === "night" || tm === "dusk" || tm === "storm", ph0 = this.sp.seed;
+      items.forEach(function (it) {
+        var o = it.o, x = o.x * w + pan.x * (.3 + o.d * .7), y = gy(o.d), H = sc0(o.d);
+        if (it.prop) drawProp(g, o, x, y, H, t, glow, set); else if (o.k === "bird") drawBird(g, x, hz * .35 + Math.sin(t * .7 + o.i) * U * .02, U * .05, t, o.i); else if (o.k === "dog" || o.k === "cat") drawPet(g, o, x, y, H, t); else drawPerson(g, o, x, y, H, t, set, ac, w, pan, gy, sc0)
+      });
+      /* snowballs in flight */
+      ac.forEach(function (a, i) { if (a.a !== "throw" || ac.length < 2) return; var T = 1.7 + i * .23, cyc = (t + i * .5) / T, ph = cyc % 1, n = Math.floor(cyc), tgt = ac[(((i + 1 + (n % Math.max(1, ac.length - 1))) % ac.length) + ac.length) % ac.length]; if (!tgt || tgt === a) tgt = ac[(i + 1) % ac.length]; if (!tgt) return; var ax = a.x * w + pan.x * (.3 + a.d * .7), ay = gy(a.d) - sc0(a.d) * .85 * (a.k === "child" ? .68 : 1), bx = tgt.x * w + pan.x * (.3 + tgt.d * .7), by = gy(tgt.d) - sc0(tgt.d) * .6 * (tgt.k === "child" ? .68 : 1);
+        if (ph > .38 && ph < .8) { var f = (ph - .38) / .42, px = mx(ax, bx, f), py = mx(ay, by, f) - Math.sin(f * Math.PI) * U * .12, rr = sc0(a.d) * .045; g.fillStyle = "rgba(0,0,0,.12)"; g.beginPath(); g.ellipse(px, mx(gy(a.d), gy(tgt.d), f), rr, rr * .35, 0, 0, 6.3); g.fill(); g.fillStyle = "#fff"; g.strokeStyle = "rgba(150,180,215,.9)"; g.lineWidth = 1.5; g.beginPath(); g.arc(px, py, rr, 0, 6.3); g.fill(); g.stroke() }
+        else if (ph >= .8) { var f2 = (ph - .8) / .2, k; g.fillStyle = "rgba(255,255,255," + (1 - f2) + ")"; for (k = 0; k < 9; k++) { var an = k / 9 * 6.28 + i; g.beginPath(); g.arc(bx + Math.cos(an) * f2 * U * .06, by + Math.sin(an) * f2 * U * .05 - f2 * U * .02, sc0(tgt.d) * .02 * (1 - f2 * .5), 0, 6.3); g.fill() } } });
+      g.restore();
+      /* mood grade */
+      var am = sk.amb; if (am[3] > 0) { g.fillStyle = "rgba(" + am[0] + "," + am[1] + "," + am[2] + "," + am[3] + ")"; g.globalCompositeOperation = tm === "night" || tm === "storm" ? "multiply" : "soft-light"; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "source-over" }
+      if (sk.sun && tm !== "storm") { var ray = g.createLinearGradient(w * .9, 0, w * .2, h * .8); ray.addColorStop(0, "rgba(255,235,180,.16)"); ray.addColorStop(1, "rgba(255,235,180,0)"); g.fillStyle = ray; g.fillRect(0, 0, w, h) }
+    }
+  };
+  function drawProp(g, o, x, y, H, t, glow, set) {
+    var s = H * o.s, k = o.k, c = o.c;
+    g.fillStyle = "rgba(0,0,0,.14)"; g.beginPath(); g.ellipse(x, y, s * .3, s * .06, 0, 0, 6.3); g.fill();
+    if (k === "pine") { var gc = set === "snow" ? "#2f6b4f" : "#2e7a43"; g.fillStyle = "#5a3a22"; g.fillRect(x - s * .03, y - s * .12, s * .06, s * .12); for (var i = 0; i < 4; i++) { var by = y - s * (.1 + i * .25), wd = s * (.38 - i * .07); g.fillStyle = i % 2 ? gc : darker(gc, .15); g.beginPath(); g.moveTo(x - wd, by); g.lineTo(x + wd, by); g.lineTo(x, by - s * .36); g.closePath(); g.fill(); if (set === "snow") { g.fillStyle = "#fff"; g.beginPath(); g.moveTo(x - wd * .6, by - s * .13); g.lineTo(x + wd * .6, by - s * .13); g.lineTo(x, by - s * .36); g.closePath(); g.fill() } } }
+    else if (k === "tree") { g.fillStyle = "#6b4a2f"; g.fillRect(x - s * .04, y - s * .45, s * .08, s * .45); var lc = c || "#4aa152"; [[0, -.75, .3], [-.2, -.6, .24], [.2, -.62, .25], [0, -.95, .22]].forEach(function (b, i) { g.fillStyle = i % 2 ? lc : darker(lc, .12); g.beginPath(); g.arc(x + b[0] * s, y + b[1] * s, b[2] * s, 0, 6.3); g.fill() }) }
+    else if (k === "house") { var wd2 = s * .62, hh = s * .46; g.fillStyle = c || "#eadfca"; g.fillRect(x - wd2 / 2, y - hh, wd2, hh); g.fillStyle = "#9b3d2f"; g.beginPath(); g.moveTo(x - wd2 * .64, y - hh); g.lineTo(x + wd2 * .64, y - hh); g.lineTo(x, y - hh - s * .3); g.closePath(); g.fill(); if (set === "snow") { g.fillStyle = "#fff"; g.beginPath(); g.moveTo(x - wd2 * .64, y - hh); g.lineTo(x + wd2 * .64, y - hh); g.lineTo(x + wd2 * .5, y - hh - s * .06); g.lineTo(x - wd2 * .5, y - hh - s * .06); g.fill() } g.fillStyle = "#6b3f22"; g.fillRect(x - s * .05, y - s * .22, s * .1, s * .22); g.fillStyle = glow ? "#ffd27a" : "#9ccbff"; g.fillRect(x - wd2 * .4, y - hh * .75, s * .1, s * .1); g.fillRect(x + wd2 * .4 - s * .1, y - hh * .75, s * .1, s * .1); g.fillStyle = "#a45a45"; g.fillRect(x + wd2 * .22, y - hh - s * .3, s * .07, s * .22); g.fillStyle = "rgba(220,220,230,.35)"; for (var i2 = 0; i2 < 3; i2++) { g.beginPath(); g.arc(x + wd2 * .25 + Math.sin(t + i2) * s * .03, y - hh - s * (.38 + i2 * .1 + (t * .1 % .1)), s * (.035 + i2 * .015), 0, 6.3); g.fill() } if (glow) { var gg = g.createRadialGradient(x, y - hh * .6, 0, x, y - hh * .6, s * .5); gg.addColorStop(0, "rgba(255,210,120,.28)"); gg.addColorStop(1, "rgba(255,210,120,0)"); g.fillStyle = gg; g.fillRect(x - s * .6, y - s, s * 1.2, s) } }
+    else if (k === "snowman") { g.fillStyle = "#fff"; g.strokeStyle = "rgba(150,180,215,.8)"; g.lineWidth = 1.5;[[0, -.14, .17], [0, -.36, .13], [0, -.53, .095]].forEach(function (b) { g.beginPath(); g.arc(x, y + b[1] * s, b[2] * s, 0, 6.3); g.fill(); g.stroke() }); g.fillStyle = "#222"; g.beginPath(); g.arc(x - s * .03, y - s * .55, s * .012, 0, 6.3); g.moveTo(x + s * .042, y - s * .55); g.arc(x + s * .03, y - s * .55, s * .012, 0, 6.3); g.fill(); g.fillStyle = "#ef7f3b"; g.beginPath(); g.moveTo(x, y - s * .52); g.lineTo(x + s * .09, y - s * .5); g.lineTo(x, y - s * .49); g.fill(); g.fillStyle = "#222"; g.fillRect(x - s * .08, y - s * .66, s * .16, s * .05); g.fillRect(x - s * .055, y - s * .74, s * .11, s * .09); cap(g, x - s * .12, y - s * .38, x - s * .3, y - s * .5, s * .02, "#5a3a22"); cap(g, x + s * .12, y - s * .38, x + s * .3, y - s * .5, s * .02, "#5a3a22") }
+    else if (k === "tent") { g.fillStyle = c || "#ef7f3b"; g.beginPath(); g.moveTo(x - s * .4, y); g.lineTo(x, y - s * .5); g.lineTo(x + s * .4, y); g.closePath(); g.fill(); g.fillStyle = "rgba(0,0,0,.35)"; g.beginPath(); g.moveTo(x - s * .1, y); g.lineTo(x, y - s * .3); g.lineTo(x + s * .1, y); g.closePath(); g.fill() }
+    else if (k === "fire") { g.fillStyle = "#5a3a22"; cap(g, x - s * .12, y - s * .02, x + s * .12, y - s * .06, s * .035, "#5a3a22"); cap(g, x + s * .12, y - s * .02, x - s * .12, y - s * .06, s * .035, "#4a2e1a"); var fl = g.createRadialGradient(x, y - s * .15, 0, x, y - s * .15, s * .6); fl.addColorStop(0, "rgba(255,170,70,.5)"); fl.addColorStop(1, "rgba(255,120,40,0)"); g.fillStyle = fl; g.fillRect(x - s, y - s * .8, s * 2, s * 1.2);["#ff7a1f", "#ffb347", "#fff1c8"].forEach(function (col, i) { var f = 1 - i * .28, fl2 = .85 + .15 * Math.sin(t * 11 + i * 2); g.fillStyle = col; g.beginPath(); g.moveTo(x - s * .09 * f, y - s * .06); g.quadraticCurveTo(x - s * .1 * f, y - s * .2 * f, x + Math.sin(t * 7 + i) * s * .02, y - s * .34 * f * fl2); g.quadraticCurveTo(x + s * .1 * f, y - s * .2 * f, x + s * .09 * f, y - s * .06); g.fill() }) }
+    else if (k === "bench") { g.fillStyle = "#8a5a33"; g.fillRect(x - s * .3, y - s * .2, s * .6, s * .05); g.fillRect(x - s * .3, y - s * .36, s * .6, s * .04); g.fillStyle = "#4a3a30"; g.fillRect(x - s * .27, y - s * .15, s * .03, s * .15); g.fillRect(x + s * .24, y - s * .15, s * .03, s * .15) }
+    else if (k === "lamp") { g.fillStyle = "#2b2f38"; g.fillRect(x - s * .015, y - s * .8, s * .03, s * .8); g.fillRect(x - s * .06, y - s * .84, s * .12, s * .05); var lg = g.createRadialGradient(x, y - s * .78, 0, x, y - s * .78, s * .55); lg.addColorStop(0, glow ? "rgba(255,225,150,.55)" : "rgba(255,240,200,.15)"); lg.addColorStop(1, "rgba(255,225,150,0)"); g.fillStyle = lg; g.fillRect(x - s * .6, y - s * 1.4, s * 1.2, s * 1.2); g.fillStyle = "#ffe9a8"; g.beginPath(); g.arc(x, y - s * .8, s * .035, 0, 6.3); g.fill() }
+    else if (k === "balloon") { var by2 = y - s * (.9 + .08 * Math.sin(t * .9 + o.i)), bc = c || COATS[o.i % COATS.length]; cap(g, x, by2 + s * .2, x + Math.sin(t) * s * .02, y - s * .05, 1.5, "rgba(255,255,255,.6)"); g.fillStyle = bc; g.beginPath(); g.ellipse(x, by2, s * .13, s * .17, 0, 0, 6.3); g.fill(); g.fillStyle = "rgba(255,255,255,.35)"; g.beginPath(); g.ellipse(x - s * .04, by2 - s * .06, s * .03, s * .05, .5, 0, 6.3); g.fill() }
+    else if (k === "kite") { var ky = y - s * (1.2 + .1 * Math.sin(t * .8 + o.i)), kx = x + Math.sin(t * .6) * s * .1; cap(g, kx, ky + s * .15, x - s * .3, y, 1.2, "rgba(255,255,255,.6)"); g.fillStyle = c || "#e8453c"; g.beginPath(); g.moveTo(kx, ky - s * .18); g.lineTo(kx + s * .12, ky); g.lineTo(kx, ky + s * .18); g.lineTo(kx - s * .12, ky); g.closePath(); g.fill(); for (var i3 = 0; i3 < 5; i3++) { g.fillStyle = COATS[(i3 + 1) % COATS.length]; g.beginPath(); g.arc(kx - s * .02 * i3 + Math.sin(t * 3 + i3) * s * .02, ky + s * (.22 + i3 * .06), s * .02, 0, 6.3); g.fill() } }
+    else if (k === "boat") { var bb = Math.sin(t * 1.1 + o.i) * s * .015; g.save(); g.translate(x, y + bb); g.rotate(Math.sin(t * .9 + o.i) * .03); g.fillStyle = c || "#8a3b1d"; g.beginPath(); g.moveTo(-s * .4, -s * .1); g.lineTo(s * .4, -s * .1); g.lineTo(s * .28, s * .04); g.lineTo(-s * .28, s * .04); g.closePath(); g.fill(); g.fillStyle = "#5a3a22"; g.fillRect(-s * .01, -s * .75, s * .02, s * .65); g.fillStyle = "#fff"; g.beginPath(); g.moveTo(s * .02, -s * .72); g.lineTo(s * .3, -s * .16); g.lineTo(s * .02, -s * .16); g.fill(); g.fillStyle = "#f2f2f2"; g.beginPath(); g.moveTo(-s * .02, -s * .66); g.lineTo(-s * .24, -s * .16); g.lineTo(-s * .02, -s * .16); g.fill(); g.restore() }
+    else if (k === "car") { g.fillStyle = c || "#2f7de1"; g.beginPath(); g.moveTo(-s * .45 + x, y - s * .12); g.lineTo(s * .45 + x, y - s * .12); g.lineTo(s * .42 + x, y - s * .26); g.lineTo(s * .2 + x, y - s * .3); g.lineTo(s * .1 + x, y - s * .46); g.lineTo(-s * .2 + x, y - s * .46); g.lineTo(-s * .3 + x, y - s * .28); g.lineTo(-s * .45 + x, y - s * .24); g.closePath(); g.fill(); g.fillStyle = "rgba(190,225,255,.85)"; g.beginPath(); g.moveTo(x - s * .17, y - s * .42); g.lineTo(x + s * .08, y - s * .42); g.lineTo(x + s * .16, y - s * .29); g.lineTo(x - s * .25, y - s * .29); g.fill(); g.fillStyle = "#15171c";[-.26, .28].forEach(function (dx) { g.beginPath(); g.arc(x + dx * s, y - s * .1, s * .09, 0, 6.3); g.fill(); g.fillStyle = "#b9bdc6"; g.beginPath(); g.arc(x + dx * s, y - s * .1, s * .045, 0, 6.3); g.fill(); g.fillStyle = "#15171c" }); if (glow) { g.fillStyle = "rgba(255,240,180,.8)"; g.beginPath(); g.arc(x + s * .44, y - s * .2, s * .03, 0, 6.3); g.fill() } }
+    else if (k === "flag") { cap(g, x, y, x, y - s * .9, s * .025, "#d9dde5"); g.fillStyle = c || "#e8453c"; g.beginPath(); g.moveTo(x, y - s * .9); for (var fx = 0; fx <= 1; fx += .1) g.lineTo(x + fx * s * .36, y - s * .9 + Math.sin(fx * 5 - t * 4) * s * .02); for (var fx2 = 1; fx2 >= 0; fx2 -= .1) g.lineTo(x + fx2 * s * .36, y - s * .66 + Math.sin(fx2 * 5 - t * 4) * s * .02); g.fill() }
+    else if (k === "gift") { g.fillStyle = c || "#e0527f"; g.fillRect(x - s * .13, y - s * .22, s * .26, s * .22); g.fillStyle = "#f2b632"; g.fillRect(x - s * .015, y - s * .22, s * .03, s * .22); g.fillRect(x - s * .13, y - s * .12, s * .26, s * .03); g.beginPath(); g.ellipse(x - s * .04, y - s * .25, s * .05, s * .03, -.4, 0, 6.3); g.fill(); g.beginPath(); g.ellipse(x + s * .04, y - s * .25, s * .05, s * .03, .4, 0, 6.3); g.fill() }
+    else if (k === "rocket") { var rb = Math.sin(t * 2) * s * .01; g.save(); g.translate(x, y - s * .05 + rb); var fl3 = .8 + .2 * Math.sin(t * 20); g.fillStyle = "#ffb347"; g.beginPath(); g.moveTo(-s * .06, 0); g.lineTo(0, s * .26 * fl3); g.lineTo(s * .06, 0); g.fill(); g.fillStyle = "#f2f4f8"; g.beginPath(); g.moveTo(0, -s * .9); g.quadraticCurveTo(s * .16, -s * .55, s * .13, 0); g.lineTo(-s * .13, 0); g.quadraticCurveTo(-s * .16, -s * .55, 0, -s * .9); g.fill(); g.fillStyle = "#e8453c"; g.beginPath(); g.moveTo(0, -s * .9); g.quadraticCurveTo(s * .08, -s * .78, s * .1, -s * .68); g.lineTo(-s * .1, -s * .68); g.quadraticCurveTo(-s * .08, -s * .78, 0, -s * .9); g.fill(); g.beginPath(); g.moveTo(s * .13, -s * .2); g.lineTo(s * .26, 0); g.lineTo(s * .13, 0); g.moveTo(-s * .13, -s * .2); g.lineTo(-s * .26, 0); g.lineTo(-s * .13, 0); g.fill(); g.fillStyle = "#6ab7ff"; g.beginPath(); g.arc(0, -s * .5, s * .06, 0, 6.3); g.fill(); g.restore() }
+    else if (k === "laptop") { g.fillStyle = "#c9ced6"; g.fillRect(x - s * .22, y - s * .03, s * .44, s * .03); g.fillStyle = "#2b2f38"; g.fillRect(x - s * .19, y - s * .27, s * .38, s * .24); g.fillStyle = "rgba(95,224,255," + (.6 + .2 * Math.sin(t * 2)) + ")"; g.fillRect(x - s * .17, y - s * .25, s * .34, s * .2) }
+    else if (k === "tower") { var tw = s * .22, th = s * (1 + .5 * (o.i % 3 / 2)); g.fillStyle = c || "#3d4660"; g.fillRect(x - tw / 2, y - th, tw, th); g.fillStyle = glow ? "rgba(255,226,150,.8)" : "rgba(190,225,255,.55)"; for (var wy = y - th + s * .06; wy < y - s * .05; wy += s * .09) for (var wx = x - tw / 2 + s * .03; wx < x + tw / 2 - s * .04; wx += s * .06) g.fillRect(wx, wy, s * .03, s * .045) }
+  }
+  function drawBird(g, x, y, s, t, i) { var f = Math.sin(t * 7 + i * 2) * .5; g.strokeStyle = "rgba(30,40,60,.8)"; g.lineWidth = s * .12; g.lineCap = "round"; g.beginPath(); g.moveTo(x - s, y - s * f * .5); g.quadraticCurveTo(x - s * .4, y - s * (.4 + f), x, y); g.quadraticCurveTo(x + s * .4, y - s * (.4 + f), x + s, y - s * f * .5); g.stroke() }
+  function drawPet(g, o, x, y, H, t) {
+    var s = H * .55, f = o.f, ph = o.i * 1.7, run = o.a === "run" || o.a === "walk", cy = t * (o.a === "run" ? 9 : 5) + ph, col = (o.k === "cat" ? ["#d98c3f", "#8d8d96", "#2b2b30", "#e8e0d0"] : ["#a8734a", "#d9c7a0", "#4a3a30", "#e8e0d0"])[o.i % 4], bob = run ? -Math.abs(Math.sin(cy)) * s * .06 : Math.sin(t * 2 + ph) * s * .006;
+    g.save(); g.translate(x, y + bob); g.scale(f, 1); g.fillStyle = "rgba(0,0,0,.14)"; g.beginPath(); g.ellipse(0, -bob, s * .4, s * .06, 0, 0, 6.3); g.fill();
+    [[-.28, 0], [-.18, Math.PI], [.18, 0], [.28, Math.PI]].forEach(function (L, i) { var a = run ? Math.sin(cy + L[1]) * .6 : 0; cap(g, L[0] * s, -s * .26, L[0] * s + Math.sin(a) * s * .18, -s * .02 + (run ? -Math.abs(Math.cos(a)) * 0 : 0), s * .07, darker(col, .2)) });
+    g.fillStyle = col; g.beginPath(); g.ellipse(0, -s * .32, s * .4, s * .2, 0, 0, 6.3); g.fill(); g.fillStyle = lighter(col, .35); g.beginPath(); g.ellipse(s * .05, -s * .26, s * .28, s * .11, 0, 0, 6.3); g.fill();
+    var wag = Math.sin(t * 12 + ph) * .5; cap(g, -s * .36, -s * .4, -s * .52, -s * (.55 + wag * .1), s * .06, col);
+    g.fillStyle = col; g.beginPath(); g.arc(s * .42, -s * .5, s * .15, 0, 6.3); g.fill(); g.fillStyle = lighter(col, .3); g.beginPath(); g.ellipse(s * .55, -s * .46, s * .09, s * .06, 0, 0, 6.3); g.fill(); g.fillStyle = "#222"; g.beginPath(); g.arc(s * .6, -s * .48, s * .02, 0, 6.3); g.moveTo(s * .468, -s * .54); g.arc(s * .45, -s * .54, s * .018, 0, 6.3); g.fill();
+    g.fillStyle = darker(col, .3); if (o.k === "cat") { g.beginPath(); g.moveTo(s * .33, -s * .6); g.lineTo(s * .36, -s * .76); g.lineTo(s * .44, -s * .64); g.fill(); g.beginPath(); g.moveTo(s * .46, -s * .62); g.lineTo(s * .53, -s * .74); g.lineTo(s * .54, -s * .58); g.fill() } else { g.beginPath(); g.ellipse(s * .35, -s * .52 + Math.sin(cy * 2) * s * .01, s * .05, s * .1, .3, 0, 6.3); g.fill() }
+    g.restore();
+  }
+  function drawPerson(g, o, x, y, H, t, set, all, W2, pan, gy, sc0) {
+    var k = o.k, f = o.f, i = o.i, K = k === "child" ? .66 : k === "elder" ? .93 : k === "teen" ? .86 : 1, act = o.a, cold = set === "snow" || set === "mountain", skin = SKINS[(i * 2 + 1) % SKINS.length], hair = HAIRS[(i * 3 + 2) % HAIRS.length], coat = o.c, pants = darker(coat, .55);
+    if (k === "robot") { skin = "#c9d3de"; hair = "#8da0b5" } if (k === "astronaut") { skin = "#e8edf3"; coat = "#f2f4f8"; pants = "#dfe3ea" }
+    var h = H * K, cyc = t * (act === "run" ? 9 : act === "walk" ? 5 : act === "dance" ? 4.2 : 2) + i * 1.3, sit = act === "sit", sw = act === "run" ? .75 : act === "walk" ? .42 : act === "dance" ? .28 : act === "jump" ? .35 : 0;
+    var bob = act === "jump" ? -Math.abs(Math.sin(t * 4 + i)) * h * .32 : act === "run" ? -Math.abs(Math.sin(cyc)) * h * .05 : act === "walk" ? -Math.abs(Math.sin(cyc)) * h * .02 : act === "dance" ? Math.sin(cyc * 2) * h * .03 : Math.sin(t * 2 + i) * h * .006;
+    g.save(); g.translate(x, y); g.scale(f, 1);
+    var gap = act === "jump" ? Math.min(0, bob) : 0; g.fillStyle = "rgba(0,0,0," + (.16 - Math.abs(gap) / h * .2) + ")"; g.beginPath(); g.ellipse(0, 0, h * .2, h * .045, 0, 0, 6.3); g.fill(); g.translate(0, bob);
+    var hipY = sit ? -h * .2 : -h * .44, legL = sit ? h * .26 : h * .44, shY = hipY - h * .3;
+    for (var s2 = -1; s2 <= 1; s2 += 2) { var a = sit ? 1.3 : Math.sin(cyc + (s2 > 0 ? 3.14 : 0)) * sw; var lx = s2 * h * .06, ex = lx + Math.sin(a) * legL, ey = hipY + Math.cos(a) * legL; cap(g, lx, hipY, ex, ey, h * .105, pants); g.fillStyle = k === "robot" ? "#8da0b5" : "#2b2320"; g.beginPath(); g.ellipse(ex + (sit ? h * .03 : h * .03), ey, h * .075, h * .04, 0, 0, 6.3); g.fill() }
+    var tg = g.createLinearGradient(0, shY, 0, hipY); tg.addColorStop(0, lighter(coat, .18)); tg.addColorStop(1, coat); g.fillStyle = tg; g.beginPath(); g.moveTo(-h * .16, shY + h * .04); g.quadraticCurveTo(-h * .17, shY, -h * .11, shY); g.lineTo(h * .11, shY); g.quadraticCurveTo(h * .17, shY, h * .16, shY + h * .04); g.lineTo(h * .14, hipY + h * .04); g.lineTo(-h * .14, hipY + h * .04); g.closePath(); g.fill();
+    if (cold) { g.fillStyle = COATS[(i + 3) % COATS.length]; g.fillRect(-h * .12, shY - h * .015, h * .24, h * .05); g.fillRect(h * .02, shY, h * .045, h * .14) }
+    /* arms */
+    var arm = function (side, th, bend) { var sx2 = side * h * .15, sy2 = shY + h * .035, L = h * .17, ex = sx2 + Math.sin(th) * L, ey = sy2 + Math.cos(th) * L, th2 = th + bend, hx = ex + Math.sin(th2) * L * 1.02, hy = ey + Math.cos(th2) * L * 1.02; cap(g, sx2, sy2, ex, ey, h * .085, coat); cap(g, ex, ey, hx, hy, h * .075, darker(coat, .08)); g.fillStyle = cold ? COATS[(i + 5) % COATS.length] : skin; g.beginPath(); g.arc(hx, hy, h * .05, 0, 6.3); g.fill(); return [hx, hy] };
+    var tp = ((t + i * .5) % (1.7 + i * .23)) / (1.7 + i * .23), ar = 0, al = 0, br = .5, bl = .5;
+    if (act === "throw") { ar = tp < .3 ? mx(.3, -1.5, ez(tp / .3)) : tp < .42 ? mx(-1.5, 2.3, (tp - .3) / .12) : mx(2.3, .3, ez((tp - .42) / .58)); al = -.4 + Math.sin(t * 2) * .05; br = tp < .42 ? .3 : .6 }
+    else if (act === "wave") { ar = 2.7 + Math.sin(t * 7 + i) * .35; al = -.25; br = .35 + Math.sin(t * 7 + i) * .3 }
+    else if (act === "jump") { ar = 2.7; al = -2.7; br = bl = .1 }
+    else if (act === "dance") { ar = 2.2 + Math.sin(cyc * 2) * .5; al = -2.2 + Math.sin(cyc * 2 + 1.5) * .5; br = bl = .4 }
+    else if (act === "run") { ar = Math.sin(cyc) * .95; al = -ar; br = bl = .9 }
+    else if (act === "walk") { ar = Math.sin(cyc) * .42; al = -ar; br = bl = .3 }
+    else if (act === "read") { ar = .9; al = -.9; br = bl = 1.2 }
+    else if (act === "hug") { ar = 1.4; al = -1.4; br = bl = .7 }
+    else if (act === "point") { ar = 1.45; al = -.3; br = 0 }
+    else if (act === "build") { ar = 1 + Math.sin(t * 6 + i) * .6; al = -.5; br = .5 }
+    else { ar = .22 + Math.sin(t * 1.6 + i) * .03; al = -.22; br = bl = .15 }
+    var hl = arm(-1, al, -bl), hr = arm(1, ar, br);
+    if (act === "read") { g.fillStyle = "#e8453c"; g.fillRect(h * -.02, shY + h * .13, h * .2, h * .13); g.fillStyle = "#fff"; g.fillRect(h * -.005, shY + h * .14, h * .17, h * .11) }
+    if (act === "build") { cap(g, hr[0], hr[1], hr[0] + h * .1, hr[1] - h * .08, h * .025, "#6b4a2f"); g.fillStyle = "#8d9097"; g.fillRect(hr[0] + h * .06, hr[1] - h * .13, h * .09, h * .05) }
+    /* head */
+    var hr0 = h * (k === "child" ? .15 : .115), hy0 = shY - hr0 * .95; g.fillStyle = skin; g.beginPath(); g.arc(0, hy0, hr0, 0, 6.3); g.fill();
+    if (k === "astronaut") { g.fillStyle = "#f2f4f8"; g.beginPath(); g.arc(0, hy0, hr0 * 1.25, 0, 6.3); g.fill(); g.fillStyle = "#1b2a4a"; g.beginPath(); g.ellipse(h * .01, hy0, hr0 * .95, hr0 * .8, 0, 0, 6.3); g.fill(); g.fillStyle = "rgba(255,255,255,.3)"; g.beginPath(); g.ellipse(-hr0 * .25, hy0 - hr0 * .25, hr0 * .3, hr0 * .15, -.5, 0, 6.3); g.fill() }
+    else if (k === "robot") { g.fillStyle = skin; g.fillRect(-hr0, hy0 - hr0, hr0 * 2, hr0 * 1.9); g.fillStyle = "#5fe0ff"; g.beginPath(); g.arc(-hr0 * .4, hy0 - hr0 * .1, hr0 * .2, 0, 6.3); g.moveTo(hr0 * .6, hy0 - hr0 * .1); g.arc(hr0 * .4, hy0 - hr0 * .1, hr0 * .2, 0, 6.3); g.fill(); cap(g, 0, hy0 - hr0, 0, hy0 - hr0 * 1.6, h * .015, "#8da0b5"); g.fillStyle = "#ff5a5a"; g.beginPath(); g.arc(0, hy0 - hr0 * 1.65, hr0 * .15, 0, 6.3); g.fill() }
+    else {
+      if (cold) { var bc = COATS[(i + 1) % COATS.length]; g.fillStyle = bc; g.beginPath(); g.arc(0, hy0 - hr0 * .1, hr0 * 1.08, Math.PI, 0); g.lineTo(hr0 * 1.08, hy0 + hr0 * .05); g.lineTo(-hr0 * 1.08, hy0 + hr0 * .05); g.closePath(); g.fill(); g.fillStyle = lighter(bc, .4); g.fillRect(-hr0 * 1.1, hy0 - hr0 * .08, hr0 * 2.2, hr0 * .2); g.beginPath(); g.arc(0, hy0 - hr0 * 1.12, hr0 * .22, 0, 6.3); g.fill() }
+      else { g.fillStyle = k === "elder" ? "#d9d9d9" : hair; g.beginPath(); g.arc(0, hy0 - hr0 * .08, hr0 * 1.06, Math.PI * 1.02, Math.PI * 1.98); g.quadraticCurveTo(hr0 * .6, hy0 - hr0 * .5, -hr0 * .2, hy0 - hr0 * .4); g.closePath(); g.fill() }
+      g.fillStyle = "#231a16"; g.beginPath(); g.arc(hr0 * .32, hy0 + hr0 * .05, hr0 * .09, 0, 6.3); g.moveTo(-hr0 * .09, hy0 + hr0 * .05); g.arc(-hr0 * .18, hy0 + hr0 * .05, hr0 * .09, 0, 6.3); g.fill();
+      g.strokeStyle = "#8a3b2e"; g.lineWidth = Math.max(1.2, hr0 * .07); g.lineCap = "round"; g.beginPath(); g.arc(hr0 * .08, hy0 + hr0 * .22, hr0 * .3, .15, Math.PI - .15); g.stroke(); g.fillStyle = "rgba(255,120,120,.28)"; g.beginPath(); g.arc(hr0 * .5, hy0 + hr0 * .28, hr0 * .15, 0, 6.3); g.moveTo(-hr0 * .2, hy0 + hr0 * .28); g.arc(-hr0 * .35, hy0 + hr0 * .28, hr0 * .15, 0, 6.3); g.fill()
+    }
+    g.restore();
+  }
+
   /* ───────────── Overlay FX ───────────── */
   function makeFx(kind, S) {
     var r = RS(S.seed + 77), n = kind === "rain" ? 110 : kind === "snow" ? 130 : kind === "embers" ? 60 : kind === "dust" ? 70 : 0, a = [];
@@ -292,12 +452,14 @@
     }
     function drawText(g, s, lt, alpha) {
       var w = S.w, h = S.h, U = S.U, pal = S.pal, hi = h2r(pal[2]), rtl = isRTL(s.title + s.sub), por = h > w;
+      var low = s.bg === "scene" || s.bg === "image";
+      if (low) { var sk2 = Math.min(ez(seg(lt, .2, .9)), ez(seg(s.d - lt - self.tr * .35, 0, .5))) * (alpha == null ? 1 : alpha); var sg = g.createLinearGradient(0, h * (por ? .6 : .55), 0, h); sg.addColorStop(0, "rgba(0,0,0,0)"); sg.addColorStop(1, "rgba(0,0,0," + (.62 * sk2) + ")"); g.fillStyle = sg; g.fillRect(0, h * (por ? .6 : .55), w, h * (por ? .4 : .45)) }
       var inT = lt, outT = s.d - lt - self.tr * .35, k = Math.min(ez(seg(inT, .35, 1)), ez(seg(outT, 0, .5))); if (k <= .002 && lt > .5) return;
       g.save(); g.globalAlpha = (alpha == null ? 1 : alpha); g.direction = rtl ? "rtl" : "ltr"; g.textAlign = "center"; g.textBaseline = "alphabetic";
-      var maxW = w * (por ? .84 : .62), fs = U * (por ? .105 : .08); if (s.title.length > 40) fs *= .86; if (s.title.length > 64) fs *= .86;
+      var maxW = w * (por ? .84 : .62), fs = U * (por ? .105 : .08) * (low ? .74 : 1); if (s.title.length > 40) fs *= .86; if (s.title.length > 64) fs *= .86;
       var lines, lh, tries = 0; do { g.font = "700 " + fs + "px " + FONT; lines = wrap(g, s.title, maxW); lh = fs * 1.14; if (lines.length * lh > h * .36) fs *= .9; else break } while (++tries < 6);
       var subFs = fs * .36, subLines = []; if (s.sub) { g.font = "500 " + subFs + "px " + FONT; subLines = wrap(g, s.sub, maxW * 1.02) }
-      var blockH = lines.length * lh + (subLines.length ? subFs * .9 + subLines.length * subFs * 1.45 : 0), cy = por ? h * .6 : h * .5, y0 = cy - blockH / 2, cx = w / 2;
+      var blockH = lines.length * lh + (subLines.length ? subFs * .9 + subLines.length * subFs * 1.45 : 0), cy = low ? (por ? h * .85 : h * .84) : (por ? h * .6 : h * .5), y0 = cy - blockH / 2, cx = w / 2;
       g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = fs * .5;
       if (s.tag) { var ta = ez(seg(lt, .15, .7)) * k; g.font = "700 " + subFs * .78 + "px " + FONT; g.fillStyle = rgb(hi, ta); g.shadowBlur = 0; var tg = rtl ? s.tag : s.tag.toUpperCase().split("").join(" "); g.fillText(tg, cx, y0 - lh * .55 - (1 - ta) * 10); g.shadowBlur = fs * .5 }
       var wi = 0; g.font = "700 " + fs + "px " + FONT;
@@ -606,9 +768,9 @@
       var sz = SIZES[UI.fmt]; setStage("Building the world…", 12);
       cv = D.getElementById("vs-cv"); if (!cv) { await new Promise(function (r) { setTimeout(r, 30) }); cv = D.getElementById("vs-cv") } cv.width = sz[0]; cv.height = sz[1];
       if (UI.photos) {
-        var imgs = script.scenes.filter(function (s) { return s.bg === "image" && s.image }).slice(0, 4), k = 0;
-        for (var s of imgs) { setStage("Making photo " + (++k) + " of " + imgs.length + "…", 14 + k * 8); try { s._bmp = await fetchPhoto(s.image, sz, o.seed + k) } catch (e) { s.bg = "gradient" } if (!UI.busy) return }
-        script.scenes.forEach(function (s) { if (s.bg === "image" && !s._bmp) s.bg = "gradient" })
+        var imgs = script.scenes.filter(function (s) { return s.bg === "image" && s.image }).slice(0, 6), k = 0;
+        for (var s of imgs) { setStage("Making photo " + (++k) + " of " + imgs.length + "…", 14 + k * 8); try { s._bmp = await fetchPhoto(s.image, sz, o.seed + k) } catch (e) { s.bg = "scene" } if (!UI.busy) return }
+        script.scenes.forEach(function (s) { if (s.bg === "image" && !s._bmp) s.bg = "scene" })
       }
       setStage("Recording…", 30); hook.prog = function (f, msg) { UI.pct = 30 + f * 68; var b = D.querySelector("#vsx .bar i"); if (b) b.style.width = Math.round(UI.pct) + "%"; var m = D.querySelector("#vsx .mn"); if (m) m.textContent = "Recording… " + Math.round(f * 100) + "%"; if (UI.cid) cardSet(UI.cid, "run", { t: "Recording…", p: UI.pct }) };
       UI.cancel = function () { if (hook.cancel) hook.cancel() };
