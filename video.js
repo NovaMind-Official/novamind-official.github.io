@@ -385,6 +385,15 @@
   /* ───────────── Frame-exact export: WebCodecs (H.264 + AAC) → MP4 ─────────────
      Renders every frame by time instead of recording the screen, so it cannot come out black
      or depend on the tab staying awake. Falls back to the recorder when unsupported. */
+  /* false only when the browser definitely rejects the file */
+  function canPlay(blob) {
+    return new Promise(function (res) {
+      var v = D.createElement("video"), u = "", done = false; v.muted = true; v.playsInline = true; v.preload = "auto";
+      function f(ok) { if (done) return; done = true; try { v.removeAttribute("src"); v.load() } catch (e) { } try { URL.revokeObjectURL(u) } catch (e) { } res(ok) }
+      v.onloadedmetadata = function () { f(v.videoWidth > 0 ? true : false) }; v.onerror = function () { f(false) }; setTimeout(function () { f(true) }, 5000);
+      try { u = URL.createObjectURL(blob); v.src = u; v.load() } catch (e) { f(true) }
+    })
+  }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms) }) }
   function cat(list) { var n = 0, i; for (i = 0; i < list.length; i++) n += list[i].length; var o = new Uint8Array(n), p = 0; for (i = 0; i < list.length; i++) { o.set(list[i], p); p += list[i].length } return o }
   function u8(a) { return new Uint8Array(a) }
@@ -487,7 +496,7 @@
   /* Render + record. Resolves {blob, mime, ext, poster}. */
   async function produce(script, o, cv, hook) {
     hook = hook || {};
-    if (!hook.noWC) { try { var wr = await produceWC(script, o, cv, hook); if (wr !== undefined) return wr } catch (e) { try { console.warn("[video] frame export failed, using the recorder:", e) } catch (e2) { } } }
+    if (!hook.noWC) { try { var wr = await produceWC(script, o, cv, hook); if (wr !== undefined) { if (wr === null) return wr; wr.path = "frames"; if ((await canPlay(wr.blob)) !== false) return wr; try { console.warn("[video] frame export is not playable here, using the recorder") } catch (e3) { } } } catch (e) { try { console.warn("[video] frame export failed, using the recorder:", e) } catch (e2) { } } }
     var eng = new Engine(cv, script, { seed: o.seed }), mime = pickMime(), score = o.music ? Score(script.mood, eng.total) : null, wl = null;
     if (hook.engine) hook.engine(eng);
     try { if (navigator.wakeLock) wl = await navigator.wakeLock.request("screen") } catch (e) { }
@@ -515,7 +524,7 @@
     if (cancelled) return null;
     var type = (rec.mimeType || mime || "video/webm").split(";")[0], blob = new Blob(chunks, { type: type });
     if (blob.size < 6000) throw new Error("the recording came out empty — please try again");
-    return { blob: blob, mime: type, ext: /mp4/.test(type) ? "mp4" : "webm", poster: poster, interrupted: !vis }
+    return { blob: blob, mime: type, ext: /mp4/.test(type) ? "mp4" : "webm", poster: poster, interrupted: !vis, path: "recorder" }
   }
 
   /* ───────────── Library (IndexedDB) ───────────── */
@@ -579,7 +588,7 @@
   }
   function mountVideo(v, r) {
     var fresh = r.fresh; r.fresh = false; if (r.poster) v.poster = r.poster;
-    v.onerror = function () { if (v.nextSibling && v.nextSibling.className === "nt") return; var m = D.createElement("p"); m.className = "nt"; m.textContent = "This browser can't preview the video, but it was saved. Tap Save to get the file."; v.parentNode && v.parentNode.insertBefore(m, v.nextSibling) };
+    v.onerror = function () { if (v.nextSibling && v.nextSibling.className === "nt") return; var m = D.createElement("p"); m.className = "nt"; var er = v.error; m.textContent = "This browser can't preview the video, but it was saved. Tap Save to get the file. [" + (r.path || "stored") + " · " + (r.mime || "?") + " · " + Math.round((r.blob ? r.blob.size : 0) / 1024) + " KB · err " + (er ? er.code : "?") + "]"; v.parentNode && v.parentNode.insertBefore(m, v.nextSibling) };
     v.addEventListener("loadedmetadata", function fx() { if (v.duration === Infinity) { v.removeEventListener("loadedmetadata", fx); v.currentTime = 1e101; v.addEventListener("timeupdate", function f2() { v.removeEventListener("timeupdate", f2); v.currentTime = 0 }) } });
     v.src = r.url; try { v.load() } catch (e) { }
     if (fresh) { var p; try { p = v.play() } catch (e) { } if (p && p.catch) p.catch(function () { try { v.muted = true; v.play().catch(function () { }) } catch (e) { } }) }
@@ -606,7 +615,7 @@
       var r = await produce(script, o, cv, hook); UI.cancel = null; if (!UI.busy) return;
       if (!r) { UI.busy = false; view(); return }
       var rec = { id: "v" + Date.now().toString(36), t: Date.now(), title: script.title || str(prompt, 40), poster: r.poster, blob: r.blob, ext: r.ext, mime: r.mime };
-      UI.res = { title: rec.title, poster: r.poster, url: r.blob ? URL.createObjectURL(r.blob) : "", blob: r.blob, ext: r.ext, mime: r.mime, fresh: true, id: rec.id, cid: UI.cid };
+      UI.res = { path: r.path, title: rec.title, poster: r.poster, url: r.blob ? URL.createObjectURL(r.blob) : "", blob: r.blob, ext: r.ext, mime: r.mime, fresh: true, id: rec.id, cid: UI.cid };
       if (UI.cid) cardSet(UI.cid, 'ok', { title: rec.title, poster: r.poster });
       if (r.interrupted) UI.err = "The screen was hidden while recording, so parts of the video may be frozen. Run it again and keep the screen open.";
       if (r.blob) await Promise.race([libSave(rec), sleep(4000)]);
