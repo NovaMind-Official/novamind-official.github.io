@@ -83,6 +83,12 @@ if(!window.DOMPurify){window.DOMPurify={sanitize:function(h){return String(h).re
 <script src="premortem.js" defer></script>
 <script src="council.js" defer></script>
 <script src="pharma.js" defer></script>
+<script src="phx.js" defer></script>
+<script src="market.js" defer></script>
+<script src="bio.js" defer></script>
+<script src="astro.js" defer></script>
+<script src="music.js" defer></script>
+<script src="ui2.js" defer></script>
 <script src="exportfile.js" defer></script>
 <script src="toolsmenu.js" defer></script>
 <script src="smart.js" defer></script>
@@ -2807,7 +2813,7 @@ function extractAndTrackFiles(rawContent){
   const re=/```(\w*)\n([\s\S]*?)```/g;let m;let idx=(chat.files||[]).filter(f=>f.type==="code").length;
   while((m=re.exec(rawContent))){
     const lang=(m[1]||"txt").toLowerCase();const code=m[2];
-    if(window.PHRW&&PHRW.kindOf(lang))continue; // graph / sim / solution / quiz / flashcards are artifacts, not files
+    if((window.PHRW&&PHRW.kindOf(lang))||(window.PHX&&PHX.has(lang)))continue; // graph / sim / solution / quiz / flashcards are artifacts, not files
     if(code.trim().split("\n").length<3)continue;
     idx++;
     const ext=lang==="python"?"py":(lang==="javascript"||lang==="js")?"js":lang==="html"?"html":lang==="css"?"css":lang==="json"?"json":"txt";
@@ -3786,7 +3792,7 @@ function actStream(elId,partial){
   const a=ACT[elId];if(!a||!a.writing)return;
   const open=partial.match(/```([a-zA-Z-]+)[^\n]*\n(?![\s\S]*```)/);
   let k=null;
-  if(open){const f=open[1].toLowerCase();k=ACT_FENCE[f]||(/^(js|javascript|python|py|html|css|ts|java|c|cpp|sql|bash|sh|json)$/.test(f)?"b_code":null)}
+  if(open){const f=open[1].toLowerCase();k=ACT_FENCE[f]||(window.PHX&&PHX.act(f))||(/^(js|javascript|python|py|html|css|ts|java|c|cpp|sql|bash|sh|json)$/.test(f)?"b_code":null)}
   const text=k?actT(a,k):actT(a,"write");
   if(text!==a.live){actLive(elId,text);if(k&&(!a.steps.length||a.steps[a.steps.length-1].text!==text)){a.steps[a.steps.length-1].done=true;a.steps.push({text,done:false,t:Date.now()});actRender(elId)}}
 }
@@ -4444,7 +4450,7 @@ const _phrCode=function(code,lang){
   if(!/^[\w+#.\-]{1,24}$/.test(lang))lang=""; // lang is interpolated into attributes/handlers of trusted markup — allow only safe characters
   const raw=typeof code==="object"?(code.text||""):(code||"");
   const str=String(raw);const lines=str.split("\n").length;const l=(lang||"code").toLowerCase();const enc=safeEnc(str);
-  if(l==="capture"&&window.PHR_CAPTURE)return PHR_CAPTURE.html(str);if(l==="premortem"&&window.PHR_PM)return PHR_PM.html(str);if(l==="pharma"&&window.PHR_PHARMA)return PHR_PHARMA.html(str,!!window.PHR_STREAMING);if(l==="council"&&window.PHR_COUNCIL)return PHR_COUNCIL.html(str);if((l==="imagine"||l==="image")&&window.PHR_IMG&&/"prompt"/.test(str))return PHR_IMG.html(str);
+  if(l==="capture"&&window.PHR_CAPTURE)return PHR_CAPTURE.html(str);if(l==="premortem"&&window.PHR_PM)return PHR_PM.html(str);if(l==="pharma"&&window.PHR_PHARMA)return PHR_PHARMA.html(str,!!window.PHR_STREAMING);if(window.PHX&&PHX.has(l))return PHX.html(l,str,!!window.PHR_STREAMING);if(l==="council"&&window.PHR_COUNCIL)return PHR_COUNCIL.html(str);if((l==="imagine"||l==="image")&&window.PHR_IMG&&/"prompt"/.test(str))return PHR_IMG.html(str);
   { let _k=window.PHRW&&PHRW.kindOf(l); if(!_k&&window.PHR_MODEL3D&&PHR_MODEL3D.sniff&&/^(json|js|javascript|text|txt|)$/i.test(l||"")&&PHR_MODEL3D.sniff(str))_k="model3d"; if(_k)return PHRW.html(_k,str,!!window.PHR_STREAMING); } // study artifacts (graph / sim / solution / quiz / flashcards)
   if(l==="svg"&&str.trim().startsWith("<svg")){
     return`<div class="design-card code-block-wrapper">
@@ -4621,6 +4627,7 @@ function stemGuide(chat,txt){
     if(!g.includes("pyrun")&&(/\b(python|pandas|numpy|csv|dataset|regression|correlation|simulate|monte carlo|integrate|derivative|solve|calculate|compute|statistics)\b|پایتون|محاسبه|حساب کن|تحلیل|داده|اکسل|رگرسیون|شبیه‌?سازی|\[pyrun/i.test((txt||"")+" "+recent)))g+="\n\n"+STEM_TEXT;
     if(!g.includes("```ask")&&/(\bflashcard|\bmemorize|\bmind ?map|knowledge map|\[deck\]|\[map\]|فلش|نقشه|حفظ|\bexperiment|\blab\b|volcano|titrat|\[lab state\]|آزمایش|آتشفشان|\bquiz\b|\bexam\b|\bplan\b|\bagent\b|\bremind|calendar|shortcut|\[agent\]|برنامه|یادآور|تقویم|مأموریت|پروژه|ask me|test me|\bsketch\b|\bdraw\b|\[ask result\]|\[exam result\]|آزمون|امتحان|بپرس|بکش|سوال بپرس|بسنج)/i.test((txt||"")+" "+recent))g+="\n\n"+STEM_TEXT;
     if(window.PHR_PHARMA&&PHR_PHARMA.want((txt||"")+" "+recent))g+="\n\n"+PHR_PHARMA.PROMPT;
+    if(window.PHX){const _px=PHX.prompts((txt||"")+" "+recent);if(_px)g+="\n\n"+_px}
     return g;
   }catch(e){return ""}
 }
@@ -5184,7 +5191,7 @@ function finishTurn(aiId,htmlContent,rawContent,chat,userHtml,userTxt,msgIndex,e
   const srcs=turnRealSources.slice(),encSrc=safeEnc(JSON.stringify(srcs)),qc=(userTxt||"").substring(0,14).replace(/['"\\`]/g,"");
   turnRealSources=[];
   const cardsData=turnCards.slice();turnCards=[];
-  const _studyFence=/```(?:chart|charts|chartboard|dashboard|pie|donut|doughnut|budget|percent|graph|plot|function-plot|sim|simulation|physics|solution|steps|worked|quiz|practice|flashcards?|cards|periodic|periodictable|ptable|molecule|molecules|mol|balance|equation|reaction|circuit|schematic|playground|codeplayground|livecode|webdemo|databoard|studio|webapp|codestudio|stats|statistics|statslab|histogram|regression|probability|optics|logic|gates|cpu|assembly|breadboard|geometry|geom|chemlab|titration|ask|diagnostic|checkpoint|predict|exam|mockexam|sketch|drawboard|pyrun|pylab|pyexec|pycomputer|plan|agent|mission|act|action|shortcut|remind|calendar|lab|experiment|vlab|virtuallab|board|sources|evidence|researchboard|deck|srs|spaced|reviewdeck|map|knowledgemap|mindmap|conceptmap|gantt|timeline|roadmap|projectplan|kanban|taskboard|flowchart|flow-chart|workflow|anim|animation|motion|clip)\b[\s\S]*?```/gi;
+  const _studyFence=/```(?:chart|charts|chartboard|dashboard|pie|donut|doughnut|budget|percent|graph|plot|function-plot|sim|simulation|physics|solution|steps|worked|quiz|practice|flashcards?|cards|periodic|periodictable|ptable|molecule|molecules|mol|balance|equation|reaction|circuit|schematic|playground|codeplayground|livecode|webdemo|databoard|studio|webapp|codestudio|stats|statistics|statslab|histogram|regression|probability|optics|logic|gates|cpu|assembly|breadboard|geometry|geom|chemlab|titration|ask|diagnostic|checkpoint|predict|exam|mockexam|sketch|drawboard|pyrun|pylab|pyexec|pycomputer|plan|agent|mission|act|action|shortcut|remind|calendar|lab|experiment|vlab|virtuallab|board|sources|evidence|researchboard|deck|srs|spaced|reviewdeck|map|knowledgemap|mindmap|conceptmap|gantt|timeline|roadmap|projectplan|kanban|taskboard|flowchart|flow-chart|workflow|anim|animation|motion|clip|market|portfolio|stocks|crypto|trading|candles|candlestick|bio|biology|cell|dna|heart|anatomy|genetics|astro|solar|solarsystem|orrery|planets|music|song|melody|chords|piano|midi)\b[\s\S]*?```/gi;
   const _hasStudy=_studyFence.test(rawContent);
   const _codeOnly=rawContent.replace(_studyFence,"");
   const fuType=/^\[Image rendered/.test(rawContent)?"image":_hasStudy?(/[\u0600-\u06FF]/.test(rawContent)?"studyfa":"study"):/```/.test(_codeOnly)?"code":activeModel==="2.5"?"think":"chat";
