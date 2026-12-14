@@ -45,7 +45,7 @@ precision mediump float;out vec4 o;void main(){o=vec4(1.);}`;
 const FS = `#version 300 es
 precision highp float;precision highp sampler2DShadow;
 in vec3 vW;in vec3 vN;in vec4 vS;in vec2 vT;out vec4 o;
-uniform vec3 uC,uE,uCam,uLd,uLc,uSky,uGnd,uFog;uniform float uR,uMt,uA,uFogD,uShOn,uGround,uTexOn,uRim;uniform sampler2DShadow uSh;uniform sampler2D uTex;uniform float uSS;
+uniform vec3 uC,uE,uCam,uLd,uLc,uSky,uGnd,uFog;uniform float uR,uMt,uA,uFogD,uShOn,uGround,uTexOn,uRim;uniform sampler2DShadow uSh;uniform sampler2D uTex;uniform float uSS;uniform float uUl;
 float shadow(vec3 n){vec3 p=vS.xyz/vS.w*.5+.5;if(p.x<0.||p.x>1.||p.y<0.||p.y>1.||p.z>1.)return 1.;
  float b=.0009+.0035*(1.-max(dot(n,uLd),0.));float s=0.;vec2 ts=vec2(uSS);
  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)s+=texture(uSh,vec3(p.xy+vec2(float(i),float(j))*ts*1.6,p.z-b));
@@ -53,6 +53,7 @@ float shadow(vec3 n){vec3 p=vS.xyz/vS.w*.5+.5;if(p.x<0.||p.x>1.||p.y<0.||p.y>1.|
 void main(){
  vec3 n=normalize(vN);vec3 vv=uCam-vW;float dist=length(vv);vec3 v=vv/dist;if(dot(n,v)<0.)n=-n;
  vec3 base=uC;if(uTexOn>.5)base=texture(uTex,vT).rgb;base=pow(base,vec3(2.2));
+ if(uUl>.5){o=vec4(texture(uTex,vT).rgb,1.);return;}
  float nl=max(dot(n,uLd),0.);float sh=mix(1.,shadow(n),uShOn);
  vec3 h=normalize(uLd+v);float nh=max(dot(n,h),0.);float rr=clamp(uR,.06,1.);float a2=rr*rr*rr*rr;float pw=2./(a2+.0004)-2.;
  float vh=clamp(dot(v,h),0.,1.);vec3 f0=mix(vec3(.04),base,uMt);vec3 F=f0+(1.-f0)*pow(1.-vh,5.);
@@ -98,18 +99,33 @@ function create(wrap, o) {
   const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, dt, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   const dummy = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, dummy); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 128, 255])); gl.activeTexture(gl.TEXTURE0);
   /* geometry */
-  function upload(d) { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const buf = new Float32Array(d.P.length / 3 * 8); for (let i = 0; i < d.P.length / 3; i++) { buf.set([d.P[i * 3], d.P[i * 3 + 1], d.P[i * 3 + 2], d.N[i * 3], d.N[i * 3 + 1], d.N[i * 3 + 2], d.T[i * 2], d.T[i * 2 + 1]], i * 8) } const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24); const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(d.I), gl.STATIC_DRAW); gl.bindVertexArray(null); return { vao, n: d.I.length } }
+  function upload(d) { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const buf = new Float32Array(d.P.length / 3 * 8); for (let i = 0; i < d.P.length / 3; i++) { buf.set([d.P[i * 3], d.P[i * 3 + 1], d.P[i * 3 + 2], d.N[i * 3], d.N[i * 3 + 1], d.N[i * 3 + 2], d.T[i * 2], d.T[i * 2 + 1]], i * 8) } const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24); const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(d.I), gl.STATIC_DRAW); gl.bindVertexArray(null); return { vao, n: d.I.length, d } }
   const G = R.geo = { sphere: upload(sphereData(28, 44)), sphereLo: upload(sphereData(8, 12)), box: upload(boxData()), plane: upload(planeData()), cyl: upload(latheData([[0, -.5], [1, -.5], [1, .5], [0, .5]], 36)), lathe(pr, seg) { return upload(latheData(pr, seg || 56)) } };
   /* make cylinder caps flat: rebuild with proper normals */
   (function () { const P = [], N = [], T = [], I = [], seg = 40; for (let j = 0; j <= seg; j++) { const a = j / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); P.push(c, -.5, s, c, .5, s); N.push(c, 0, s, c, 0, s); T.push(j / seg, 0, j / seg, 1) } for (let j = 0; j < seg; j++) { const a = j * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) } let b = P.length / 3; P.push(0, .5, 0); N.push(0, 1, 0); T.push(.5, .5); for (let j = 0; j <= seg; j++) { const a = j / seg * Math.PI * 2; P.push(Math.cos(a), .5, Math.sin(a)); N.push(0, 1, 0); T.push(0, 0) } for (let j = 0; j < seg; j++)I.push(b, b + 2 + j, b + 1 + j); b = P.length / 3; P.push(0, -.5, 0); N.push(0, -1, 0); T.push(.5, .5); for (let j = 0; j <= seg; j++) { const a = j / seg * Math.PI * 2; P.push(Math.cos(a), -.5, Math.sin(a)); N.push(0, -1, 0); T.push(0, 0) } for (let j = 0; j < seg; j++)I.push(b, b + 1 + j, b + 2 + j); G.cyl = upload({ P, N, T, I }) })();
-  R.tex = function (canvasOrImg) { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvasOrImg); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.activeTexture(gl.TEXTURE0); return t };
+  R.tex = function (canvasOrImg, rep) { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvasOrImg); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, rep ? gl.REPEAT : gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, rep ? gl.REPEAT : gl.CLAMP_TO_EDGE); const ex = gl.getExtension('EXT_texture_filter_anisotropic'); if (ex) gl.texParameterf(gl.TEXTURE_2D, ex.TEXTURE_MAX_ANISOTROPY_EXT, 8); gl.activeTexture(gl.TEXTURE0); return t };
   R.retex = function (t, src) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0) };
   function fit() { const d = Math.min(window.devicePixelRatio || 1, 2), w = wrap.clientWidth || 300, h = typeof o.height === "function" ? o.height(w) : (o.height || 300); R.w = w; R.h = h; R.dpr = d; cv.width = Math.round(w * d); cv.height = Math.round(h * d); cv.style.height = h + "px"; ov.width = Math.round(w * d); ov.height = Math.round(h * d); ov.style.height = h + "px"; R.ovc.setTransform(d, 0, 0, d, 0, 0); R.onresize && R.onresize() }
   if (window.ResizeObserver) { let t = 0; new ResizeObserver(() => { clearTimeout(t); t = setTimeout(fit, 30) }).observe(wrap) } else addEventListener("resize", fit);
   fit(); R.fit = fit;
   R.begin = function () { R.list.length = 0; R.ovc.clearRect(0, 0, R.w, R.h) };
-  R.draw = function (geo, m, mat) { R.list.push([geo, m, mat || {}]) };
+  R.stat = []; R.hold = false;
+  R.draw = function (geo, m, mat) { (R.hold ? R.stat : R.list).push([geo, m, mat || {}]) };
   /* helpers */
+  let TID = 0;
+  /* merge many primitives (built-in geometry only) into a few static meshes grouped by material → thousands of objects, a handful of draw calls */
+  R.bake = function (items) {
+    const groups = new Map();
+    items.forEach(it => {
+      const g = it[0].d, m = it[1], mat = it[2]; if (!g) return; const key = mat.key || JSON.stringify([mat.c, mat.rough, mat.metal, mat.em, mat.a, mat.sh, mat.rs, mat.ground, mat.rim, mat.unlit]) + (mat.tex ? (mat.tex._id || (mat.tex._id = ++TID)) : 0);
+      let Gp = groups.get(key); if (!Gp) { Gp = { mat, P: [], N: [], T: [], I: [] }; groups.set(key, Gp) }
+      const nm = M.nm3(m), o = Gp.P.length / 3, su = mat.uvs ? mat.uvs[0] : 1, sv = mat.uvs ? mat.uvs[1] : 1;
+      for (let i = 0; i < g.P.length / 3; i++) { const x = g.P[i * 3], y = g.P[i * 3 + 1], z = g.P[i * 3 + 2], a = g.N[i * 3], b = g.N[i * 3 + 1], c = g.N[i * 3 + 2]; Gp.P.push(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]); let nx = nm[0] * a + nm[3] * b + nm[6] * c, ny = nm[1] * a + nm[4] * b + nm[7] * c, nz = nm[2] * a + nm[5] * b + nm[8] * c; const l = Math.hypot(nx, ny, nz) || 1; Gp.N.push(nx / l, ny / l, nz / l); Gp.T.push(g.T[i * 2] * su, g.T[i * 2 + 1] * sv) }
+      for (let i = 0; i < g.I.length; i++) Gp.I.push(g.I[i] + o)
+    });
+    groups.forEach(Gp => { const mt = Object.assign({}, Gp.mat); delete mt.uvs; R.stat.push([upload(Gp), M.id(), mt]) })
+  };
+  R.mesh = function (d) { return upload(d) };
   R.limb = function (a, b, rad, mat, caps) { R.draw(G.cyl, M.between(a, b, rad), mat); if (caps !== false) { R.draw(G.sphereLo === null ? G.sphere : G.sphere, M.trs(a, null, rad), mat); R.draw(G.sphere, M.trs(b, null, rad), mat) } };
   R.sphere = function (p, rad, mat) { R.draw(G.sphere, M.trs(p, null, rad), mat) };
   R.box = function (p, s, mat, rot) { R.draw(G.box, M.trs(p, rot, s), mat) };
@@ -124,22 +140,23 @@ function create(wrap, o) {
   function setMat(u, m, mat) {
     const c = mat.c || [.8, .8, .8], e = mat.em || [0, 0, 0];
     gl.uniformMatrix4fv(u.uM, false, m); if (u.uNm) gl.uniformMatrix3fv(u.uNm, false, M.nm3(m));
-    if (u.uC) { gl.uniform3f(u.uC, c[0], c[1], c[2]); gl.uniform3f(u.uE, e[0], e[1], e[2]); gl.uniform1f(u.uR, mat.rough == null ? .5 : mat.rough); gl.uniform1f(u.uMt, mat.metal || 0); gl.uniform1f(u.uA, mat.a == null ? 1 : mat.a); gl.uniform1f(u.uShOn, mat.rs === false ? 0 : 1); gl.uniform1f(u.uGround, mat.ground || 0); gl.uniform1f(u.uTexOn, mat.tex ? 1 : 0); gl.uniform1f(u.uRim, mat.rim == null ? .12 : mat.rim) }
+    if (u.uC) { gl.uniform3f(u.uC, c[0], c[1], c[2]); gl.uniform3f(u.uE, e[0], e[1], e[2]); gl.uniform1f(u.uR, mat.rough == null ? .5 : mat.rough); gl.uniform1f(u.uMt, mat.metal || 0); gl.uniform1f(u.uA, mat.a == null ? 1 : mat.a); gl.uniform1f(u.uShOn, mat.rs === false ? 0 : 1); gl.uniform1f(u.uGround, mat.ground || 0); gl.uniform1f(u.uTexOn, mat.tex ? 1 : 0); gl.uniform1f(u.uRim, mat.rim == null ? .12 : mat.rim); gl.uniform1f(u.uUl, mat.unlit ? 1 : 0) }
   }
   R.end = function () {
     const c = R.cam, L = R.light, W = Math.round(R.w * R.dpr), H = Math.round(R.h * R.dpr), eye = camPos();
-    const proj = M.persp(c.fov, R.w / R.h, .1, 120), view = M.look(eye, c.t, [0, 1, 0]); VP = M.mul(proj, view);
+    const proj = M.persp(c.fov, R.w / R.h, R.near || .1, R.far || 120), view = M.look(eye, c.t, [0, 1, 0]); VP = M.mul(proj, view);
     const lp = V.add(c.t, V.mul(L.dir, 14)), LV = M.mul(M.ortho(-R.shadowR, R.shadowR, -R.shadowR, R.shadowR, 1, 32), M.look(lp, c.t, Math.abs(L.dir[1]) > .98 ? [0, 0, 1] : [0, 1, 0]));
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     /* shadow pass */
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, SZ, SZ); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(SP.p); gl.uniformMatrix4fv(SP.u.uL, false, LV); gl.colorMask(false, false, false, false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); gl.disable(gl.CULL_FACE);
-    R.list.forEach(it => { const mt = it[2]; if (mt.sh === false || mt.ground || (mt.a != null && mt.a < .99)) return; gl.uniformMatrix4fv(SP.u.uM, false, it[1]); gl.bindVertexArray(it[0].vao); gl.drawElements(gl.TRIANGLES, it[0].n, gl.UNSIGNED_INT, 0) });
+    const ALL = R.stat.length ? R.stat.concat(R.list) : R.list;
+    ALL.forEach(it => { const mt = it[2]; if (mt.sh === false || mt.ground || (mt.a != null && mt.a < .99)) return; gl.uniformMatrix4fv(SP.u.uM, false, it[1]); gl.bindVertexArray(it[0].vao); gl.drawElements(gl.TRIANGLES, it[0].n, gl.UNSIGNED_INT, 0) });
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.colorMask(true, true, true, true);
     /* main pass */
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clearColor(R.bg[0], R.bg[1], R.bg[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(P.p); const u = P.u; gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniformMatrix4fv(u.uL, false, LV); gl.uniform3f(u.uCam, eye[0], eye[1], eye[2]); gl.uniform3f(u.uLd, L.dir[0], L.dir[1], L.dir[2]); gl.uniform3f(u.uLc, L.col[0], L.col[1], L.col[2]); gl.uniform3f(u.uSky, L.sky[0], L.sky[1], L.sky[2]); gl.uniform3f(u.uGnd, L.gnd[0], L.gnd[1], L.gnd[2]); gl.uniform3f(u.uFog, R.bg[0], R.bg[1], R.bg[2]); gl.uniform1f(u.uFogD, R.fogD); gl.uniform1f(u.uSS, 1 / SZ);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, dt); gl.uniform1i(u.uSh, 0); gl.uniform1i(u.uTex, 1);
-    const op = [], tr = []; R.list.forEach(it => (it[2].a != null && it[2].a < .99 ? tr : op).push(it));
+    const op = [], tr = []; ALL.forEach(it => (it[2].a != null && it[2].a < .99 ? tr : op).push(it));
     gl.disable(gl.BLEND); op.forEach(it => { setMat(u, it[1], it[2]); if (it[2].tex) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, it[2].tex); gl.activeTexture(gl.TEXTURE0) } gl.bindVertexArray(it[0].vao); gl.drawElements(gl.TRIANGLES, it[0].n, gl.UNSIGNED_INT, 0) });
     if (tr.length) { tr.sort((a, b) => V.len(V.sub([b[1][12], b[1][13], b[1][14]], eye)) - V.len(V.sub([a[1][12], a[1][13], a[1][14]], eye))); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); tr.forEach(it => { setMat(u, it[1], it[2]); gl.bindVertexArray(it[0].vao); gl.drawElements(gl.TRIANGLES, it[0].n, gl.UNSIGNED_INT, 0) }); gl.depthMask(true); gl.disable(gl.BLEND) }
     gl.bindVertexArray(null);
