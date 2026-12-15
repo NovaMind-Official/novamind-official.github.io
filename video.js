@@ -26,6 +26,7 @@
 
   /* ───────────── Styles ───────────── */
   var STYLES = {
+    world: { n: "3D cinematic", pal: ["#0a0e16", "#3f6fa8", "#ffc98a"], bg: ["world", "world", "world", "world"], mood: "epic" },
     real: { n: "Photoreal", pal: ["#0a0f1a", "#3a6a8a", "#ffcf8a"], bg: ["sky", "seascape", "mountains", "forest"], mood: "calm" },
     cinematic: { n: "Cinematic", pal: ["#0b0a1f", "#6a3fa0", "#ffb067"], bg: ["mountains", "seascape", "bokeh", "sky"], mood: "epic" },
     tech: { n: "Tech · AI", pal: ["#04050f", "#4a5fe0", "#e8c468"], bg: ["cosmos", "bokeh", "grid", "cosmos"], mood: "calm" },
@@ -33,7 +34,8 @@
     neon: { n: "Neon city", pal: ["#07061a", "#d0407e", "#5fe0ff"], bg: ["bokeh", "city", "bokeh", "grid"], mood: "tense" },
     minimal: { n: "Minimal", pal: ["#0c0c10", "#5a5a6a", "#f2efe6"], bg: ["gradient", "gradient", "gradient", "gradient"], mood: "bright" }
   };
-  var BGS = ["cosmos", "city", "ocean", "aurora", "grid", "gradient", "seascape", "mountains", "bokeh", "sky", "forest", "image"];
+  var WORLDS = ["street", "park", "manhattan", "downtown", "tower"], SHOTS3 = ["crane", "dolly", "orbit", "low", "reveal", "aerial", "follow", "closeup"], TIMES = ["day", "dusk", "night"], ACTS = ["idle", "walk", "run", "talk", "wave", "phone", "dance", "sit", "look", "laugh", "smile"];
+  var BGS = ["world", "cosmos", "city", "ocean", "aurora", "grid", "gradient", "seascape", "mountains", "bokeh", "sky", "forest", "image"];
   var CAMS = ["push", "pull", "panl", "panr", "drift"], TXS = ["fade", "zoom", "wipe", "flash"], FXS = ["stars", "dust", "snow", "embers", "rain", "mist", "none"], MOODS = ["calm", "epic", "tense", "bright"];
   var FONT = "'Space Grotesk','Vazirmatn','SF Pro Display',-apple-system,system-ui,'Segoe UI',Tahoma,sans-serif";
   var SIZES = { "9:16": [720, 1280], "16:9": [1280, 720], "1:1": [960, 960] };
@@ -45,11 +47,11 @@
   function sanitize(js, o) {
     var S = STYLES[o.style] || STYLES.cinematic, L = o.len, out = { title: str(js && js.title, 60), mood: pick(MOODS, js && js.mood, S.mood), pal: S.pal.slice(), scenes: [] };
     if (js && js.palette && js.palette.length >= 3) { var p = js.palette.map(okHex); if (p[0] && p[1] && p[2]) out.pal = p.slice(0, 3) }
-    var sc = (js && js.scenes && js.scenes.length ? js.scenes : []).slice(0, 9), want = Math.max(2, Math.round(L / 4.6));
+    var sc = (js && js.scenes && js.scenes.length ? js.scenes : []).slice(0, 32), want = Math.max(2, Math.round(L / 4.6));
     sc.forEach(function (s, i) {
       var bg = pick(BGS, s && s.bg, S.bg[i % S.bg.length]);
-      if (bg === "image" && !o.photos) bg = S.bg[i % S.bg.length];
-      out.scenes.push({ d: cl(+s.d || 4.5, 2.5, 9), bg: bg, image: str(s.image, 400), title: str(s.title, 90), sub: str(s.sub, 140), tag: str(s.tag, 24), cam: pick(CAMS, s.cam, CAMS[i % 5]), tx: pick(TXS, s.tx, i % 3 === 2 ? "zoom" : "fade"), fx: pick(FXS, s.fx, "dust") });
+      if (o.style === "world" && bg !== "world" && bg !== "image") bg = "world"; if (bg === "image" && !o.photos) bg = S.bg[i % S.bg.length];
+      out.scenes.push({ world: pick(WORLDS, s.world, "street"), shot: pick(SHOTS3, s.shot, ["crane", "dolly", "follow", "orbit", "closeup", "low", "reveal"][i % 7]), time: pick(TIMES, s.time, "day"), floors: cl(+s.floors || 60, 10, 150), actors: (s.actors || []).slice(0, 4).map(function (a) { return { who: str(a && (a.who || a.name || a), 60), act: pick(ACTS, a && (a.do || a.act), "walk") } }), d: cl(+s.d || 4.5, 2.5, 9), bg: bg, image: str(s.image, 400), title: str(s.title, 90), sub: str(s.sub, 140), tag: str(s.tag, 24), cam: pick(CAMS, s.cam, CAMS[i % 5]), tx: pick(TXS, s.tx, i % 3 === 2 ? "zoom" : "fade"), fx: pick(FXS, s.fx, "dust") });
     });
     if (out.scenes.length < 2) return null;
     var tr = .8, n = out.scenes.length, sum = out.scenes.reduce(function (a, s) { return a + s.d }, 0) - tr * (n - 1), k = L / sum;
@@ -77,8 +79,8 @@
   async function writeScript(prompt, o) {
     var n = Math.max(2, Math.round(o.len / 4.6)), S = STYLES[o.style] || STYLES.cinematic;
     var sys = "You are a film director and motion designer. Turn the idea into a short video storyboard. Reply with ONE JSON object only, no prose.\n" +
-      'Schema: {"title":"short title","mood":"calm|epic|tense|bright","palette":["#darkbg","#accent","#highlight"],"scenes":[{"d":4.5,"bg":"seascape|mountains|bokeh|sky|forest|cosmos|city|ocean|aurora|grid|gradient' + (o.photos ? "|image" : "") + '","title":"headline, max 9 words; wrap ONE key word in *asterisks*","sub":"one supporting line, max 14 words","tag":"1-2 word label","cam":"push|pull|panl|panr|drift","tx":"fade|zoom|wipe|flash","fx":"dust|snow|rain|mist|embers|stars|none"' + (o.photos ? ',"image":"detailed photographic prompt, only when bg is image"' : "") + "}]}\n" +
-      "Rules: exactly " + n + " scenes, d between 3 and 6 seconds. A clear arc: hook → development → payoff. Prefer the PHOTOREAL backdrops whenever the subject allows (seascape = sea, sunset, travel, calm, freedom; mountains = journey, adventure, effort, nature, goals; bokeh = rainy night city, emotion, loneliness, reflection, memory; sky = clouds, time passing, hope, weather, dreams; forest = mist, nature, peace, focus). Use the others only for abstract subjects (cosmos = AI/space/ideas, city = tech/business/night, ocean = calm/travel/nature, aurora = wonder/cold/north, grid = retro/digital/music, gradient = clean/minimal). Write ALL on-screen text in the same language as the idea. Palette must suit the style: " + S.n + ". Never put the same bg in more than two scenes.";
+      'Schema: {"title":"short title","mood":"calm|epic|tense|bright","palette":["#darkbg","#accent","#highlight"],"scenes":[{"d":4.5,"bg":"world|seascape|mountains|bokeh|sky|forest|cosmos|city|ocean|aurora|grid|gradient' + (o.photos ? "|image" : "") + '","title":"headline, max 9 words; wrap ONE key word in *asterisks*","sub":"one supporting line, max 14 words","tag":"1-2 word label","cam":"push|pull|panl|panr|drift","tx":"fade|zoom|wipe|flash","fx":"dust|snow|rain|mist|embers|stars|none"' + (o.photos ? ',"image":"detailed photographic prompt, only when bg is image"' : "") + "}]}\n" +
+      "For 3D scenes (bg \"world\") ALSO add: \"world\":\"street|park|manhattan|downtown|tower\",\"shot\":\"crane|dolly|orbit|low|reveal|aerial|follow|closeup\",\"time\":\"day|dusk|night\",\"floors\":60 (tower only, 10-150),\"actors\":[{\"who\":\"short description, e.g. young woman in a red coat\",\"do\":\"walk|run|talk|laugh|smile|wave|phone|dance|sit|look|idle\"}] (max 3; actors appear in worlds street and park). World park = golden-hour sunset park with big trees and grass: the best choice for portraits, people and emotional moments (closeup there gives a portrait). " + (o.castN ? "The user supplied " + o.castN + " real-person photo(s): refer to them as who:\"cast1\"" + (o.castN > 1 ? ", \"cast2\"" : "") + " in actors, use them in most scenes, in world park or street, and favour closeup, follow and orbit shots. " : "") + " Use shots follow/closeup on a street scene with an actor for human moments; crane/aerial/reveal for establishing shots; orbit for hero buildings; vary shot and time across scenes. " + (o.style === "world" ? "Every scene MUST use bg \"world\". " : "Use bg \"world\" for scenes about cities, streets, people, buildings or skylines when it fits. ") + "Rules: exactly " + n + " scenes, d between 3 and 6 seconds. A clear arc: hook → development → payoff. Prefer the PHOTOREAL backdrops whenever the subject allows (seascape = sea, sunset, travel, calm, freedom; mountains = journey, adventure, effort, nature, goals; bokeh = rainy night city, emotion, loneliness, reflection, memory; sky = clouds, time passing, hope, weather, dreams; forest = mist, nature, peace, focus). Use the others only for abstract subjects (cosmos = AI/space/ideas, city = tech/business/night, ocean = calm/travel/nature, aurora = wonder/cold/north, grid = retro/digital/music, gradient = clean/minimal). Write ALL on-screen text in the same language as the idea. Palette must suit the style: " + S.n + ". Never put the same bg in more than two scenes.";
     try {
       var r = await aiCall(sys, "Idea: " + prompt + "\nStyle: " + S.n + "\nTotal length: about " + o.len + " seconds.");
       var sc = sanitize(jparse(r), o); if (sc) return sc;
@@ -470,6 +472,65 @@
     }
   };
 
+
+  /* ───────────── 3D worlds (WebGL city kit → 2D film pipeline) ───────────── */
+  var W3 = null;
+  function w3get(S) {
+    if (W3) return W3; if (!W.G3D || !W.W3D) return null;
+    var wrap = D.createElement("div"); wrap.style.cssText = "position:fixed;left:-9999px;top:0;width:" + S.w + "px;height:" + S.h + "px;pointer-events:none"; D.body.appendChild(wrap);
+    var r = null; try { r = W.G3D.create(wrap, { height: S.h, bg: [.7, .75, .82], fog: .012, shadowR: 9, shadow: 1024, dpr: 1 }) } catch (e) { }
+    if (!r) { try { wrap.remove() } catch (e2) { } return null }
+    W3 = { r: r, wrap: wrap, K: W.W3D.make(r, {}), snaps: {}, cur: null }; return W3
+  }
+  function w3free() { if (W3) { try { W3.wrap.remove() } catch (e) { } W3 = null } }
+  var CN = { red: [.75, .1, .1], "قرمز": [.75, .1, .1], blue: [.12, .25, .65], "آبی": [.12, .25, .65], green: [.12, .45, .22], "سبز": [.12, .45, .22], black: [.07, .07, .08], "مشکی": [.07, .07, .08], white: [.9, .9, .88], "سفید": [.9, .9, .88], yellow: [.9, .72, .12], "زرد": [.9, .72, .12], orange: [.9, .4, .08], "نارنجی": [.9, .4, .08], pink: [.9, .45, .6], "صورتی": [.9, .45, .6], purple: [.45, .2, .6], "بنفش": [.45, .2, .6], gray: [.45, .46, .5], grey: [.45, .46, .5], "خاکستری": [.45, .46, .5], brown: [.38, .24, .14], "قهوه‌ای": [.38, .24, .14], navy: [.08, .12, .3] };
+  function castOf(K, T, S, w, i) {
+    var cs = S.cast; if (!cs || !cs.length) return null; var m = /(?:cast|photo|@|عکس|نفر)\s*([1-9۱-۹])/.exec(w), k = i % cs.length; if (m) { var dg = m[1].charCodeAt(0); k = (dg >= 1776 ? dg - 1776 : +m[1]) - 1; if (k < 0 || k >= cs.length) k = i % cs.length }
+    T.cast = T.cast || {}; if (!T.cast[k]) T.cast[k] = K.photoTex(cs[k].an, k + 1); return { ph: T.cast[k], c: cs[k] }
+  }
+  function makeActor(K, a, i, T, S, world) {
+    var w = String(a.who || "").toLowerCase(), d = { act: a.act || "walk" }, ct = castOf(K, T, S, w, i);
+    d.female = /woman|girl|lady|she\b|female|mother|queen|زن|دختر|خانم|مادر|بانو/.test(w) || (!/man|boy|he\b|male|father|مرد|پسر|آقا|پدر/.test(w) && i % 2 === 1);
+    d.kid = /child|kid|boy|girl|baby|son\b|daughter|بچه|پسر|دختر|کودک/.test(w) && !/woman|man\b/.test(w); d.old = /old|elder|grand|senior|پیر|مسن/.test(w);
+    d.coat = /coat|jacket|کت|پالتو|بارانی/.test(w); d.dress = d.female && /dress|پیراهن/.test(w);
+    for (var k in CN) if (w.indexOf(k) >= 0) { d.top = CN[k]; break }
+    if (/blond|بلوند/.test(w)) d.hair = [.72, .6, .36]; if (/gr[ae]y hair|white hair|مو.?سفید/.test(w)) d.hair = [.7, .7, .72];
+    if (ct) { d.photo = ct.ph; d.female = !!ct.c.female; d.jacket = !!ct.c.jacket; d.kid = false; d.hs = d.female ? "long" : "short"; if (!d.female && ct.c.cap) d.cap = true; if (/cap|کلاه/.test(w)) d.cap = true; d.sleeve = ct.c.jacket ? "long" : "short"; d.lip = null }
+    var side = i % 2 ? -1 : 1, act = d.act;
+    if (world === "park") { if (act === "walk" || act === "run") { d.from = [-10, 1.6 + i * .9]; d.to = [10, 1.6 + i * .9]; d.x = d.from[0]; d.z = d.from[1] } else { d.x = -1.2 + i * 2.3; d.z = 1.2 + (i % 2) * .5; d.yaw = Math.PI / 2 } return K.Actor(d) }
+    if (act === "walk" || act === "run") { d.from = [-16 + i * 3, side * 9.4]; d.to = [16 + i * 3, side * 9.4]; d.x = d.from[0]; d.z = d.from[1] }
+    else if (act === "sit") { d.x = 6 + (i > 1 ? 26 : 0); d.z = side * 10.4; d.yaw = side > 0 ? Math.PI / 2 : -Math.PI / 2 }
+    else { d.x = -2 + i * 2.4; d.z = side * 8.7; d.yaw = side > 0 ? Math.PI / 2 : -Math.PI / 2 }
+    return K.Actor(d)
+  }
+  function parkFx(self, g, r, t, S) {
+    var cm = r.cam, cy = Math.cos(cm.yaw), sy = Math.sin(cm.yaw), cp = Math.cos(cm.pitch), sp = Math.sin(cm.pitch), f = [-sy * cp, -sp, -cy * cp], rt = [cy, 0, -sy], up = [rt[1] * f[2] - rt[2] * f[1], rt[2] * f[0] - rt[0] * f[2], rt[0] * f[1] - rt[1] * f[0]], L = r.light.dir, zc = L[0] * f[0] + L[1] * f[1] + L[2] * f[2], th = Math.tan((cm.fov || .72) / 2);
+    if (zc > .08) { self.sun = { x: S.w / 2 + (L[0] * rt[0] + L[1] * rt[1] + L[2] * rt[2]) / zc / th * S.h / 2, y: S.h / 2 - (L[0] * up[0] + L[1] * up[1] + L[2] * up[2]) / zc / th * S.h / 2, col: [255, 214, 150], k: .9 } } else self.sun = null;
+    if (!self.bk) { var rr = RS(S.seed + 9); self.bk = []; for (var i = 0; i < 34; i++) self.bk.push([rr(), rr() * .5, .012 + rr() * .05, .05 + rr() * .12, rr() * 6.3]) }
+    g.save(); g.globalCompositeOperation = "lighter"; self.bk.forEach(function (b) { var x = (b[0] + Math.sin(t * .1 + b[4]) * .01) * S.w, y = b[1] * S.h, R = b[2] * S.U, gr = g.createRadialGradient(x, y, 0, x, y, R); gr.addColorStop(0, "rgba(255,220,150," + b[3] * .5 + ")"); gr.addColorStop(.85, "rgba(255,206,130," + b[3] * .7 + ")"); gr.addColorStop(1, "rgba(255,200,120,0)"); g.fillStyle = gr; g.beginPath(); g.arc(x, y, R, 0, 6.3); g.fill() }); g.restore()
+  }
+  BD.world = {
+    real: true,
+    prep: function (S, sc) {
+      var T = w3get(S); this.T = T; this.sc = sc; if (!T) return; var K = T.K, key = sc.world + "|" + (sc.world === "park" ? "dusk" : sc.time) + "|" + (sc.world === "tower" ? sc.floors : 0);
+      var sn = T.snaps[key]; if (!sn) { if (sc.world === "tower") K.setTiers(sc.floors); var o = K.buildScene(sc.world, "ext", { time: sc.world === "park" ? "dusk" : sc.time }); sn = T.snaps[key] = o.snap; sn.cam = o.cam }
+      this.sn = sn; this.lt = -1;
+      var acts = (sc.actors && sc.actors.length ? sc.actors : (sc.shot === "follow" || sc.shot === "closeup" ? [{ who: "", act: sc.shot === "closeup" ? "talk" : "walk" }] : [])); var has3 = sc.world === "street" || sc.world === "park"; if (S.cast && S.cast.length && !acts.length && sc.world === "park") acts = [{ who: "cast1", act: "talk" }]; this.actors = has3 ? acts.map(function (a, i) { return makeActor(K, a, i, T, S, sc.world) }) : [];
+      if (sc.world === "park" && this.actors.length) { var ax = 0, az = 0; this.actors.forEach(function (a) { ax += a.x; az += a.z }); ax /= this.actors.length; az /= this.actors.length; this.base = { t: [ax * .2, .3, az * .2], d: 1.9, yaw: Math.PI + .15, pitch: .05 } } else this.base = this.sn.cam;
+      var self = this; this.actors.forEach(function (a) { for (var q = 0; q < 6; q++) K.stepActor(a, .2) })
+    },
+    draw: function (g, t, p, pan, S) {
+      var T = this.T; if (!T) { g.fillStyle = "#10141c"; g.fillRect(0, 0, S.w, S.h); return }
+      var r = T.r, K = T.K, sc = this.sc; if (T.cur !== this) { K.use(this.sn); T.cur = this; this.lt = -1 }
+      var dt = this.lt < 0 ? 0 : cl(t - this.lt, 0, .1); this.lt = t; K.stepDyn(dt); this.actors.forEach(function (a) { K.stepActor(a, dt) });
+      var c = (sc.world === "street" || (sc.world === "park" && (sc.shot === "follow" || sc.shot === "closeup"))) ? K.shotCam(sc.shot, p, { actors: this.actors, tight: sc.world === "park" }) : K.shotBase(sc.shot, p, this.base); Object.assign(r.cam, c);
+      r.begin(); if (sc.world === "street") K.drawDyn(); this.actors.forEach(function (a) { K.drawActor(a) });
+      if (this.sn.sky) r.draw(r.geo.sphere, W.G3D.M.trs(r.cam.t, null, [-100, -100, -100]), { c: [1, 1, 1], tex: this.sn.sky, unlit: true, sh: false, rim: 0 }); r.end();
+      g.drawImage(r.cv, 0, 0, S.w, S.h);
+      if (sc.world === "park") parkFx(this, g, r, t, S)
+    }
+  };
+
   /* ───────────── Overlay FX ───────────── */
   function makeFx(kind, S) {
     var r = RS(S.seed + 77), n = kind === "rain" ? 140 : kind === "snow" ? 150 : kind === "embers" ? 60 : kind === "dust" ? 46 : 0, a = [], pc = h2r(S.pal[2]), soft = glowSprite([255, 244, 224]), mist = null;
@@ -503,7 +564,7 @@
     this.script = script; this.S = S; this.cv = cv; this.tr = tr;
     var t0 = 0; this.starts = script.scenes.map(function (s, i) { var st = t0; t0 += s.d - (i < script.scenes.length - 1 ? tr : 0); return st }); this.total = t0 + .2;
     this.sc = script.scenes.map(function (sc, i) {
-      var bd = Object.create(BD[sc.bg] || BD.gradient), s2 = { w: S.w, h: S.h, U: S.U, pal: S.pal, seed: S.seed + i * 31, rs: RS(S.seed + i * 131 + 3) };
+      var bd = Object.create(BD[sc.bg] || BD.gradient), s2 = { cast: script.cast, w: S.w, h: S.h, U: S.U, pal: S.pal, seed: S.seed + i * 31, rs: RS(S.seed + i * 131 + 3) };
       bd.prep(s2, sc); return { sc: sc, bd: bd, fx: makeFx(sc.fx, S), S2: s2 }
     });
     this.fxOverall = null; this.q = 2; var PW = Math.max(8, S.w >> 2), PH = Math.max(8, S.h >> 2), pa = mk(PW, PH), pb = mk(Math.max(4, S.w >> 4), Math.max(4, S.h >> 4)), pc2 = mk(Math.max(4, S.w >> 4), Math.max(4, S.h >> 4)), M = mk(S.w, S.h), M2 = mk(S.w, S.h), lastT = 0, slow = 0, real = false;
@@ -528,7 +589,7 @@
       words.forEach(function (w) { var test = cur ? cur + " " + w : w; if (g.measureText(test.replace(/\*/g, "")).width > maxW && cur) { lines.push(cur); cur = w } else cur = test }); if (cur) lines.push(cur); return lines
     }
     function drawText(g, s, lt, alpha) {
-      var w = S.w, h = S.h, U = S.U, pal = S.pal, hi = h2r(pal[2]), rtl = isRTL(s.title + s.sub), por = h > w;
+      if (!s.title && !s.sub) return; var w = S.w, h = S.h, U = S.U, pal = S.pal, hi = h2r(pal[2]), rtl = isRTL(s.title + s.sub), por = h > w;
       var inT = lt, outT = s.d - lt - self.tr * .35, k = Math.min(ez(seg(inT, .35, 1)), ez(seg(outT, 0, .5))); if (k <= .002 && lt > .5) return;
       g.save(); g.globalAlpha = (alpha == null ? 1 : alpha); g.direction = rtl ? "rtl" : "ltr"; g.textAlign = "center"; g.textBaseline = "alphabetic";
       var maxW = w * (por ? .84 : .62), fs = U * (por ? .105 : .08); if (s.title.length > 40) fs *= .86; if (s.title.length > 64) fs *= .86;
@@ -676,7 +737,7 @@
   async function libSave(rec) { try { await lib("put", rec); var all = (await lib("list")).sort(function (a, b) { return b.t - a.t }); for (var i = 4; i < all.length; i++) await lib("del", all[i].id) } catch (e) { } }
 
   /* ───────────── UI ───────────── */
-  var UI = { cid: null, open: false, prompt: "", style: "cinematic", fmt: "9:16", len: 20, music: true, photos: false, busy: false, stage: "", pct: 0, err: "", res: null, items: [], cancel: null };
+  var UI = { cid: null, open: false, prompt: "", style: "cinematic", fmt: "9:16", len: 20, music: true, photos: false, cast: [], castEdit: null, busy: false, stage: "", pct: 0, err: "", res: null, items: [], cancel: null };
   function css() {
     if (D.getElementById("vsx-css")) return; var s = D.createElement("style"); s.id = "vsx-css";
     s.textContent = "#vsx{position:fixed;inset:0;z-index:100002;display:none;flex-direction:column;background:rgba(5,6,12,.98);color:#f4efe0;font-family:'Space Grotesk','Vazirmatn',-apple-system,system-ui,sans-serif}#vsx.on{display:flex}#vsx *{box-sizing:border-box}" +
@@ -686,7 +747,7 @@
       "#vsx textarea{width:100%;min-height:92px;resize:vertical;background:#0a0d1f;border:1px solid #243366;border-radius:14px;color:#fff;padding:12px 14px;font:500 15.5px inherit;outline:0;-webkit-user-select:text;user-select:text}" +
       "#vsx .seg{display:flex;border:1px solid rgba(255,255,255,.12);border-radius:99px;overflow:hidden;margin:2px 0 10px}#vsx .seg button{flex:1;padding:9px 4px;background:none;border:0;color:#a9a58f;font:650 12.5px inherit;cursor:pointer;white-space:nowrap}#vsx .seg button.on{background:#f4f1ea;color:#12131f}" +
       "#vsx .sty{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-bottom:12px}#vsx .sty button{border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:0;background:#0a0d1f;color:#fff;font:650 12.5px inherit;cursor:pointer;overflow:hidden;text-align:left}#vsx .sty button i{display:block;height:44px}#vsx .sty button span{display:block;padding:7px 9px}#vsx .sty button.on{border-color:#e8c468;box-shadow:0 0 0 1px #e8c468}" +
-      "#vsx .tg{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;font-size:13.5px;border-top:1px solid rgba(255,255,255,.07)}#vsx .tg small{display:block;color:#8d8670;font-size:11.5px;margin-top:2px}#vsx .sw{flex:none;width:44px;height:26px;border-radius:99px;background:#2a2512;border:0;position:relative;cursor:pointer}#vsx .sw::after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#8d8670;transition:all .2s}#vsx .sw.on{background:#e8c468}#vsx .sw.on::after{left:21px;background:#1a1405}" +
+      "#vsx .cast{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 10px}#vsx .cc{position:relative;width:74px;text-align:center;font-size:11px}#vsx .cc img{width:74px;height:74px;border-radius:16px;object-fit:cover;display:block;border:1px solid rgba(255,255,255,.14)}#vsx .cc button{margin-top:4px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:inherit;border-radius:9px;font-size:11px;padding:3px 7px;margin-inline:1px}#vsx .cc .rm{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;padding:0;margin:0;background:#000a;border:1px solid #fff4}#vsx .cc .on{background:rgba(255,200,90,.25);border-color:rgba(255,200,90,.6)}#vsx .ced{position:relative;display:table;margin:8px auto;max-width:100%;touch-action:none;line-height:0}#vsx .ced img{max-width:100%;max-height:52vh;border-radius:14px;display:block;margin:auto}#vsx .ced i{position:absolute;border:2px solid #ffd27a;border-radius:50%;box-shadow:0 0 0 9999px rgba(0,0,0,.45);transform:translate(-50%,-50%);pointer-events:none}#vsx .tg{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;font-size:13.5px;border-top:1px solid rgba(255,255,255,.07)}#vsx .tg small{display:block;color:#8d8670;font-size:11.5px;margin-top:2px}#vsx .sw{flex:none;width:44px;height:26px;border-radius:99px;background:#2a2512;border:0;position:relative;cursor:pointer}#vsx .sw::after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#8d8670;transition:all .2s}#vsx .sw.on{background:#e8c468}#vsx .sw.on::after{left:21px;background:#1a1405}" +
       "#vsx .bt{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:99px;padding:12px 20px;font:700 14px inherit;cursor:pointer;border:0;background:rgba(255,255,255,.09);color:#ebe8f7;margin:4px 6px 4px 0}#vsx .bt.g{background:linear-gradient(180deg,#f0d27a,#d9ab3c);color:#1a1405;border:0;width:100%;padding:14px}#vsx .bt.s{padding:9px 15px;font-size:12.5px}" +
       "#vsx .bar{height:7px;border-radius:7px;background:#1d1808;overflow:hidden;margin:10px 0 4px}#vsx .bar i{display:block;height:100%;background:linear-gradient(90deg,#e8c468,#b88a2a);border-radius:7px;transition:width .25s}#vsx .pv{display:block;margin:0 auto 6px;max-width:100%;max-height:52vh;border-radius:14px;background:#000;box-shadow:0 20px 50px -20px #000}" +
       "#vsx video{display:block;margin:0 auto 8px;max-width:100%;max-height:60vh;border-radius:14px;background:#000}#vsx .er{color:#ff9f9f;font-size:13px;margin:6px 0}#vsx .lb{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}#vsx .lb button{flex:none;width:92px;border:1px solid #2a2512;border-radius:12px;padding:0;background:#0a0d1f;overflow:hidden;cursor:pointer}#vsx .lb img{display:block;width:100%;height:120px;object-fit:cover}#vsx .lb span{display:block;font-size:10.5px;color:#a9a58f;padding:5px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
@@ -702,9 +763,25 @@
   }
   function ensure() {
     css(); var el = D.getElementById("vsx"); if (el) return el; el = D.createElement("div"); el.id = "vsx"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Video Studio"); D.body.appendChild(el);
-    el.addEventListener("click", onClick); el.addEventListener("input", function (e) { if (e.target.id === "vs-p") UI.prompt = e.target.value }); return el;
+    el.addEventListener("click", onClick); el.addEventListener("change", function (e) { if (e.target.id === "vs-cf") { castAdd(e.target.files && e.target.files[0]); e.target.value = "" } });
+    el.addEventListener("input", function (e) { if (e.target.id === "vs-p") UI.prompt = e.target.value; if (e.target.id === "vs-csz" && UI.castEdit != null) { var b = UI.cast[UI.castEdit].box; b.w = e.target.value / 100; var o = D.getElementById("vs-oval"); if (o) o.style.width = b.w * 100 + "%" } });
+    var pk = function (e) { var ed = e.target.closest && e.target.closest("#vs-ced"); if (!ed || UI.castEdit == null || (e.type === "pointermove" && !e.buttons)) return; var im = ed.querySelector("img"), rc = im.getBoundingClientRect(), b = UI.cast[UI.castEdit].box; b.cx = Math.max(.02, Math.min(.98, (e.clientX - rc.left) / rc.width)); b.cy = Math.max(.02, Math.min(.98, (e.clientY - rc.top) / rc.height)); var o = D.getElementById("vs-oval"); if (o) { o.style.left = b.cx * 100 + "%"; o.style.top = b.cy * 100 + "%"; o.style.display = "block" } };
+    el.addEventListener("pointerdown", pk); el.addEventListener("pointermove", pk); return el;
   }
   var SW = function (on, a) { return '<button type="button" class="sw' + (on ? " on" : "") + '" data-a="' + a + '" role="switch" aria-checked="' + on + '"></button>' };
+  function castCard() {
+    if (UI.castEdit != null) { var c = UI.cast[UI.castEdit], b = c.box; return '<div class="cd"><div class="mn">Tap the face, then set its size</div><div class="ced" id="vs-ced"><img alt="" src="' + c.url + '"><i id="vs-oval" style="left:' + b.cx * 100 + '%;top:' + b.cy * 100 + '%;width:' + b.w * 100 + '%;aspect-ratio:1/1.32"></i></div><input type="range" id="vs-csz" min="4" max="60" value="' + Math.round(b.w * 100) + '" style="width:100%"><div class="row"><button class="bt s" data-a="cdone">Use this person</button><button class="bt s" data-a="crm" data-i="' + UI.castEdit + '">Remove</button></div><div class="nt">Use photos of yourself or people who agreed. Photos stay on your device.</div></div>' }
+    var h = '<div class="cd"><div class="mn">Cast · real people (optional)</div><div class="cast">' + UI.cast.map(function (c, i) { return '<div class="cc"><img alt="" src="' + c.thumb + '"><button class="rm" data-a="crm" data-i="' + i + '" aria-label="Remove">✕</button><div>cast' + (i + 1) + '</div><button data-a="cfem" data-i="' + i + '" class="' + (c.female ? "on" : "") + '">Woman</button><button data-a="cmal" data-i="' + i + '" class="' + (!c.female ? "on" : "") + '">Man</button><button data-a="cjk" data-i="' + i + '" class="' + (c.jacket ? "on" : "") + '">Jacket</button><button data-a="ccap" data-i="' + i + '" class="' + (c.cap ? "on" : "") + '">Cap</button><button data-a="cedit" data-i="' + i + '">Face</button></div>' }).join("") + '</div>' + (UI.cast.length < 3 ? '<button class="bt s" data-a="cadd">+ Add a photo</button>' : "") + '<input type="file" id="vs-cf" accept="image/*" hidden><div class="nt">Their real face, skin, hair and clothes colours are used in the 3D scenes. Mention them in your idea (e.g. “cast1 laughing in the park”).</div></div>'; return h
+  }
+  function castAdd(file) {
+    if (!file) return; var url = URL.createObjectURL(file), im = new Image(); im.onload = function () {
+      var th = D.createElement("canvas"); th.width = th.height = 96; th.getContext("2d").drawImage(im, 0, 0, 96, 96);
+      UI.cast.push({ img: im, url: url, thumb: th.toDataURL("image/jpeg", .7), box: { cx: .5, cy: .33, w: .28 }, female: true, jacket: false, cap: false, an: null }); UI.castEdit = UI.cast.length - 1; view()
+    }; im.src = url
+  }
+  function castDone() {
+    var c = UI.cast[UI.castEdit]; if (!c) return; try { c.an = W.W3D.analyze(c.img, c.box); c.thumb = c.an.thumb.toDataURL("image/jpeg", .75); c.jacket = c.jacket || (c.an.top && (c.an.top[0] + c.an.top[1] + c.an.top[2]) < .09 && c.female) } catch (e) { UI.err = "Could not read that photo." } UI.castEdit = null; view()
+  }
   function view() {
     var el = ensure(); if (!UI.open) { el.classList.remove("on"); return }
     el.classList.add("on");
@@ -714,8 +791,9 @@
     }
 
     if (!UI.busy) {
-      h += '<div class="cd"><div class="mn">Your idea</div><textarea id="vs-p" dir="auto" placeholder="Describe the video — any language…">' + esc(UI.prompt) + '</textarea><div>' + ["A calm intro for my AI study app", "یک ویدیوی کوتاه از آینده‌ی هوش مصنوعی", "A neon city at night, about creating things"].map(function (x) { return '<span class="ch" data-a="ex" data-x="' + esc(x) + '">' + esc(x) + "</span>" }).join("") + "</div></div>";
-      h += '<div class="cd"><div class="mn">Style</div><div class="sty">' + Object.keys(STYLES).map(function (k) { var S = STYLES[k]; return '<button type="button" data-a="style" data-k="' + k + '" class="' + (UI.style === k ? "on" : "") + '"><i style="background:linear-gradient(120deg,' + S.pal[0] + ',' + S.pal[1] + ' 60%,' + S.pal[2] + ')"></i><span>' + S.n + "</span></button>" }).join("") + '</div><div class="mn">Format</div><div class="seg">' + ["9:16", "16:9", "1:1"].map(function (f) { return '<button data-a="fmt" data-k="' + f + '" class="' + (UI.fmt === f ? "on" : "") + '">' + f + "</button>" }).join("") + '</div><div class="mn">Length</div><div class="seg">' + [10, 20, 30].map(function (f) { return '<button data-a="len" data-k="' + f + '" class="' + (UI.len === f ? "on" : "") + '">' + f + " s</button>" }).join("") + '</div>' +
+      h += '<div class="cd"><div class="mn">Your idea</div><textarea id="vs-p" dir="auto" placeholder="Describe the video — any language…">' + esc(UI.prompt) + '</textarea><div>' + ["A calm intro for my AI study app", "یک ویدیوی کوتاه از آینده‌ی هوش مصنوعی", "A neon city at night, about creating things", "یک دقیقه ویدیوی سینمایی از یک دختر که توی خیابون شهر راه میره"].map(function (x) { return '<span class="ch" data-a="ex" data-x="' + esc(x) + '">' + esc(x) + "</span>" }).join("") + "</div></div>";
+      h += castCard();
+      h += '<div class="cd"><div class="mn">Style</div><div class="sty">' + Object.keys(STYLES).map(function (k) { var S = STYLES[k]; return '<button type="button" data-a="style" data-k="' + k + '" class="' + (UI.style === k ? "on" : "") + '"><i style="background:linear-gradient(120deg,' + S.pal[0] + ',' + S.pal[1] + ' 60%,' + S.pal[2] + ')"></i><span>' + S.n + "</span></button>" }).join("") + '</div><div class="mn">Format</div><div class="seg">' + ["9:16", "16:9", "1:1"].map(function (f) { return '<button data-a="fmt" data-k="' + f + '" class="' + (UI.fmt === f ? "on" : "") + '">' + f + "</button>" }).join("") + '</div><div class="mn">Length</div><div class="seg">' + [10, 20, 30, 60, 120].map(function (f) { return '<button data-a="len" data-k="' + f + '" class="' + (UI.len === f ? "on" : "") + '">' + f + " s</button>" }).join("") + '</div>' +
         '<div class="tg"><div>Music<small>A score made on the spot, in the video</small></div>' + SW(UI.music, "music") + '</div><div class="tg"><div>AI photos<small>Uses your daily image quota. Off = fully procedural worlds</small></div>' + SW(UI.photos, "photos") + "</div></div>";
       if (UI.err) h += '<div class="er">' + esc(UI.err) + "</div>";
       h += '<button class="bt g" data-a="make">Create video</button><div class="nt">Rendered on your device in real time, so keep this screen open while it records. No watermark.</div>';
@@ -732,12 +810,12 @@
   async function refreshLib() { try { UI.items = (await lib("list")).sort(function (a, b) { return b.t - a.t }) } catch (e) { UI.items = [] } }
   var SEED = 1;
   async function make(auto) {
-    var prompt = UI.prompt.trim(); if (!prompt) { UI.err = "Describe the video first."; view(); return }
-    UI.err = ""; UI.busy = true; UI.res = null; UI.pct = 2; var o = { style: UI.style, len: UI.len, photos: UI.photos, music: UI.music, seed: (Date.now() % 100000) | 0 };
+    var prompt = UI.prompt.trim(); if (!prompt) { UI.err = "Describe the video first."; view(); return } var pl = parseLen(prompt); if (pl) UI.len = pl;
+    UI.err = ""; UI.busy = true; UI.res = null; UI.pct = 2; var cast = UI.cast.filter(function (c) { return c.an }), o = { style: cast.length ? "world" : UI.style, len: UI.len, photos: UI.photos, music: UI.music, castN: cast.length, seed: (Date.now() % 100000) | 0 };
     setStage("Writing the storyboard…", 4); view();
     var cv, script, eng = null, hook = {};
     try {
-      script = await writeScript(prompt, o); if (!UI.busy) return;
+      script = await writeScript(prompt, o); if (!UI.busy) return; if (cast.length) script.cast = cast.map(function (c) { return { an: c.an, female: c.female, jacket: c.jacket, cap: c.cap } });
       var sz = SIZES[UI.fmt]; setStage("Building the world…", 12);
       cv = D.getElementById("vs-cv"); if (!cv) { await new Promise(function (r) { setTimeout(r, 30) }); cv = D.getElementById("vs-cv") } cv.width = sz[0]; cv.height = sz[1];
       if (UI.photos) {
@@ -756,7 +834,12 @@
       if (r.blob) await libSave(rec);
       if (false) 0;
     } catch (e) { UI.err = "Couldn't finish the video: " + str(e && e.message || e, 120); if (UI.cid) cardSet(UI.cid, "bad", { t: "Something went wrong while recording. Your idea is kept." }) }
-    UI.busy = false; UI.cancel = null; await refreshLib(); view();
+    w3free(); UI.busy = false; UI.cancel = null; await refreshLib(); view();
+  }
+  function parseLen(t) {
+    t = String(t || "").replace(/[۰-۹]/g, function (d) { return "۰۱۲۳۴۵۶۷۸۹".indexOf(d) }).replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d) }).toLowerCase();
+    var m = t.match(/(\d+(?:\.\d+)?)\s*(?:-|to)?\s*(minutes?|mins?|دقیقه|دقيقه|seconds?|secs?|s\b|ثانیه|ثانيه)/); if (!m) { if (/یک\s*دقیقه|one minute|a minute/.test(t)) return 60; if (/دو\s*دقیقه|two minutes/.test(t)) return 120; if (/سه\s*دقیقه|three minutes/.test(t)) return 180; return 0 }
+    var v = +m[1], mi = /^(m|د)/.test(m[2]); v = mi ? v * 60 : v; return v >= 6 ? Math.min(180, Math.round(v)) : 0
   }
   function download() {
     var r = UI.res; if (!r || !r.blob) return; var a = D.createElement("a"); a.href = r.url; a.download = "phraortes-video." + r.ext; D.body.appendChild(a); a.click(); setTimeout(function () { a.remove() }, 3000)
@@ -773,6 +856,13 @@
     if (a === "len") { UI.len = +b.dataset.k; view(); return }
     if (a === "music") { UI.music = !UI.music; view(); return }
     if (a === "photos") { UI.photos = !UI.photos; view(); return }
+    if (a === "cadd") { var f = D.getElementById("vs-cf"); if (f) f.click(); return }
+    if (a === "cdone") { castDone(); return }
+    if (a === "cedit") { UI.castEdit = +b.dataset.i; view(); return }
+    if (a === "crm") { UI.cast.splice(+b.dataset.i, 1); UI.castEdit = null; view(); return }
+    if (a === "cfem" || a === "cmal") { UI.cast[+b.dataset.i].female = a === "cfem"; view(); return }
+    if (a === "cjk") { var cj = UI.cast[+b.dataset.i]; cj.jacket = !cj.jacket; view(); return }
+    if (a === "ccap") { var cc = UI.cast[+b.dataset.i]; cc.cap = !cc.cap; view(); return }
     if (a === "make") { make(); return }
     if (a === "cancel") { UI.busy = false; if (UI.cancel) UI.cancel(); view(); return }
     if (a === "save") { download(); return }
