@@ -64,9 +64,9 @@
     var sc = []; for (var i = 0; i < n; i++) { var g = gen[Math.min(i, gen.length - 1)]; if (i === n - 1) g = gen[4]; sc.push({ d: 4.6, bg: S.bg[i % 4], title: i === 0 ? p : "*" + g[0] + "*", sub: i === 0 ? "" : g[1], tag: "", cam: CAMS[i % 5], tx: i % 3 === 2 ? "zoom" : "fade", fx: "dust" }) }
     return sanitize({ title: p, mood: S.mood, scenes: sc }, o);
   }
-  async function aiCall(sys, usr) {
+  async function aiCall(sys, usr, ms) {
     if (typeof W.fetchAI !== "function") throw new Error("AI is not ready");
-    var r = await W.fetchAI([{ role: "system", content: sys }, { role: "user", content: usr }], false, false);
+    var r = await Promise.race([W.fetchAI([{ role: "system", content: sys }, { role: "user", content: usr }], false, false), new Promise(function (_, rej) { setTimeout(function () { rej(new Error("timeout")) }, ms || 45000) })]);
     if (r && typeof r === "object") r = r.content || r.text || JSON.stringify(r);
     return String(r || "").trim();
   }
@@ -76,15 +76,43 @@
     for (var i = a; i < t.length; i++) { var c = t[i]; if (inS) { if (esc2) esc2 = false; else if (c === "\\") esc2 = true; else if (c === '"') inS = false; continue } if (c === '"') inS = true; else if (c === "{") depth++; else if (c === "}") { depth--; if (!depth) { end = i; break } } }
     if (end < 0) return null; try { return JSON.parse(t.slice(a, end + 1)) } catch (e) { return null }
   }
+  function parseScenes(prompt, o) {
+    var txt = String(prompt || "").replace(/\r/g, ""), re = /(?:^|\n)\s*(?:scene|shot|صحنه|سکانس)\s*[0-9۰-۹]+\s*(?:\(([^)]*)\))?\s*[:：\-–]\s*([^\n]+)/gi, m, raw = [];
+    while ((m = re.exec(txt))) raw.push({ meta: (m[1] || "").toLowerCase(), body: m[2] });
+    if (raw.length < 2) return null;
+    var head = txt.slice(0, txt.search(/(?:^|\n)\s*(?:scene|shot|صحنه|سکانس)\s*[0-9۰-۹]+/i)).toLowerCase(), closing = /closing line\s*[:：]\s*["“”']?([^"“”'\n]+)/i.exec(txt), gW = /park|پارک/.test(head) ? "park" : /street|خیابان/.test(head) ? "street" : /manhattan|منهتن/.test(head) ? "manhattan" : /downtown|skyline|شهر/.test(head) ? "downtown" : /tower|skyscraper|برج/.test(head) ? "tower" : "";
+    var SHOTW = [[/close.?up|closeup|portrait|نزدیک/, "closeup"], [/aerial|drone|bird|هوایی/, "aerial"], [/\blow\b|پایین/, "low"], [/orbit|چرخ/, "orbit"], [/follow|tracking|دنبال/, "follow"], [/\bcrane\b|\brising\b|بالا/, "crane"], [/dolly|push/, "dolly"], [/reveal|wide|establish/, "reveal"]];
+    var WHO = [[/grandmother|grandma|old woman/, "old woman grandmother", 1], [/grandfather|grandpa|old man/, "old man grandfather", 1], [/granddaughter/, "kid girl", 1], [/grandson/, "kid boy", 1], [/two (kids|children)/, "kid", 2], [/kids|children|child\b/, "kid", 2], [/little girl|\bgirl\b|daughter/, "kid girl", 1], [/little boy|\bboy\b|\bson\b/, "kid boy", 1], [/mother|\bmom\b|young woman|woman|lady/, "young woman mother", 1], [/father|\bdad\b|young man|\bman\b|guy/, "man father", 1], [/cast ?([1-3])/, "", 1]];
+    var ACTW = [[/run|running|دو/, "run"], [/laugh|خند/, "laugh"], [/wav|دست تکان/, "wave"], [/danc|رقص/, "dance"], [/talk|speak|chat|حرف/, "talk"], [/walk|stroll|راه/, "walk"], [/smil|لبخند/, "smile"], [/sit|نشست/, "sit"], [/look|gaz|نگاه/, "look"]];
+    var n = raw.length, d = Math.max(3, Math.min(8, o.len / n)), scenes = raw.map(function (r, i) {
+      var low = (r.body + " " + r.meta).toLowerCase(), shot = ""; SHOTW.some(function (p) { if (p[0].test(r.meta) || (!shot && p[0].test(low))) { shot = p[1]; return true } });
+      var world = /park|پارک/.test(r.meta) ? "park" : /street|خیابان/.test(r.meta) ? "street" : /manhattan/.test(r.meta) ? "manhattan" : /downtown/.test(r.meta) ? "downtown" : /tower/.test(r.meta) ? "tower" : (/park|پارک/.test(low) ? "park" : /street|خیابان/.test(low) ? "street" : gW || "park");
+      var tm = /night|شب/.test(low) ? "night" : /golden|sunset|dusk|sunrise|غروب|طلوع/.test(low + " " + head) ? "dusk" : "day";
+      var tt = /title\s*[:：]\s*["“”']?([^"“”'\n.]+)/i.exec(r.body); var ttl = tt ? tt[1].trim() : "";
+      var actors = [], clauses = r.body.replace(/title\s*[:：].*$/i, "").toLowerCase().split(/[,;]|\bwhile\b|\band\b|\bnext to\b|\bbehind\b/);
+      clauses.forEach(function (c) { var act = ""; ACTW.some(function (p) { if (p[0].test(c)) { act = p[1]; return true } }); WHO.forEach(function (p) { var mm = p[0].exec(c); if (!mm) return; c = c.replace(p[0], " "); var who = p[1] || ("cast" + mm[1]); for (var q = 0; q < p[2] && actors.length < 3; q++) actors.push({ who: who, do: act || (shot === "follow" ? "walk" : "idle") }) }) });
+      var seen = {}, ac = actors.filter(function (a) { var k = a.who + a.do; if (seen[k] && a.who.indexOf("kid") !== 0) return false; seen[k] = 1; return true }).slice(0, 3);
+      if (!ac.length && (shot === "closeup" || shot === "follow") && world === "park") ac = [{ who: "young woman", do: shot === "closeup" ? "smile" : "walk" }];
+      var last = i === n - 1, ctitle = last && closing ? closing[1].trim() : ttl;
+      return { d: d, bg: "world", title: ctitle, sub: "", tag: "", cam: ["push", "drift", "panl", "pull", "panr"][i % 5], tx: ["fade", "zoom", "fade", "wipe", "fade"][i % 5], fx: world === "park" ? "dust" : "none", world: world, shot: shot || ["crane", "low", "closeup", "orbit", "follow", "reveal"][i % 6], time: world === "park" ? "dusk" : tm, floors: 60, actors: ac }
+    });
+    var tl = /title\s*[:：]\s*["“”']?([^"“”'\n.]+)/i.exec(txt);
+    return { title: tl ? tl[1].trim() : "", mood: /joy|bright|warm|شاد/i.test(txt) ? "bright" : /epic|حماس/i.test(txt) ? "epic" : "calm", palette: ["#140c08", "#ff9a3c", "#ffe0a0"], scenes: scenes }
+  }
   async function writeScript(prompt, o) {
     var n = Math.max(2, Math.round(o.len / 4.6)), S = STYLES[o.style] || STYLES.cinematic;
     var sys = "You are a film director and motion designer. Turn the idea into a short video storyboard. Reply with ONE JSON object only, no prose.\n" +
       'Schema: {"title":"short title","mood":"calm|epic|tense|bright","palette":["#darkbg","#accent","#highlight"],"scenes":[{"d":4.5,"bg":"world|seascape|mountains|bokeh|sky|forest|cosmos|city|ocean|aurora|grid|gradient' + (o.photos ? "|image" : "") + '","title":"headline, max 9 words; wrap ONE key word in *asterisks*","sub":"one supporting line, max 14 words","tag":"1-2 word label","cam":"push|pull|panl|panr|drift","tx":"fade|zoom|wipe|flash","fx":"dust|snow|rain|mist|embers|stars|none"' + (o.photos ? ',"image":"detailed photographic prompt, only when bg is image"' : "") + "}]}\n" +
       "For 3D scenes (bg \"world\") ALSO add: \"world\":\"street|park|manhattan|downtown|tower\",\"shot\":\"crane|dolly|orbit|low|reveal|aerial|follow|closeup\",\"time\":\"day|dusk|night\",\"floors\":60 (tower only, 10-150),\"actors\":[{\"who\":\"short description, e.g. young woman in a red coat\",\"do\":\"walk|run|talk|laugh|smile|wave|phone|dance|sit|look|idle\"}] (max 3; actors appear in worlds street and park). World park = golden-hour sunset park with big trees and grass: the best choice for portraits, people and emotional moments (closeup there gives a portrait). " + (o.castN ? "The user supplied " + o.castN + " real-person photo(s): refer to them as who:\"cast1\"" + (o.castN > 1 ? ", \"cast2\"" : "") + " in actors, use them in most scenes, in world park or street, and favour closeup, follow and orbit shots. " : "") + " Use shots follow/closeup on a street scene with an actor for human moments; crane/aerial/reveal for establishing shots; orbit for hero buildings; vary shot and time across scenes. " + (o.style === "world" ? "Every scene MUST use bg \"world\". " : "Use bg \"world\" for scenes about cities, streets, people, buildings or skylines when it fits. ") + "Rules: exactly " + n + " scenes, d between 3 and 6 seconds. A clear arc: hook → development → payoff. Prefer the PHOTOREAL backdrops whenever the subject allows (seascape = sea, sunset, travel, calm, freedom; mountains = journey, adventure, effort, nature, goals; bokeh = rainy night city, emotion, loneliness, reflection, memory; sky = clouds, time passing, hope, weather, dreams; forest = mist, nature, peace, focus). Use the others only for abstract subjects (cosmos = AI/space/ideas, city = tech/business/night, ocean = calm/travel/nature, aurora = wonder/cold/north, grid = retro/digital/music, gradient = clean/minimal). Write ALL on-screen text in the same language as the idea. Palette must suit the style: " + S.n + ". Never put the same bg in more than two scenes.";
-    try {
-      var r = await aiCall(sys, "Idea: " + prompt + "\nStyle: " + S.n + "\nTotal length: about " + o.len + " seconds.");
-      var sc = sanitize(jparse(r), o); if (sc) return sc;
-    } catch (e) { }
+    /* a storyboard the user already wrote ("Scene 1 (aerial shot, world park): …") is parsed locally — instant, exact, no AI call */
+    try { var loc = parseScenes(prompt, o); if (loc) { var ls = sanitize(loc, o); if (ls) return ls } } catch (e) { }
+    var usr = "Idea: " + prompt + "\nStyle: " + S.n + "\nTotal length: about " + o.len + " seconds.";
+    for (var tries = 0; tries < 2; tries++) {
+      try {
+        var r = await aiCall(tries ? sys + "\nIMPORTANT: keep it compact: at most 6 scenes, shortest possible text fields." : sys, tries ? usr.slice(0, 700) : usr, tries ? 35000 : 50000);
+        var sc = sanitize(jparse(r), o); if (sc) return sc;
+      } catch (e) { }
+    }
     return fallbackScript(prompt, o);
   }
 
@@ -497,7 +525,7 @@
     if (/blond|بلوند/.test(w)) d.hair = [.72, .6, .36]; if (/gr[ae]y hair|white hair|مو.?سفید/.test(w)) d.hair = [.7, .7, .72];
     if (ct) { d.photo = ct.ph; d.female = !!ct.c.female; d.jacket = !!ct.c.jacket; d.kid = false; d.hs = d.female ? "long" : "short"; if (!d.female && ct.c.cap) d.cap = true; if (/cap|کلاه/.test(w)) d.cap = true; d.sleeve = ct.c.jacket ? "long" : "short"; d.lip = null }
     var side = i % 2 ? -1 : 1, act = d.act;
-    if (world === "park") { if (act === "walk" || act === "run") { d.from = [-10, 1.6 + i * .9]; d.to = [10, 1.6 + i * .9]; d.x = d.from[0]; d.z = d.from[1] } else { d.x = -1.2 + i * 2.3; d.z = 1.2 + (i % 2) * .5; d.yaw = Math.PI / 2 } return K.Actor(d) }
+    if (world === "park") { if (act === "walk" || act === "run") { d.from = [-3.2, 1.3 + i * .8]; d.to = [3.2, 1.3 + i * .8]; d.x = d.from[0]; d.z = d.from[1] } else { d.x = -1.2 + i * 2.3; d.z = 1.2 + (i % 2) * .5; d.yaw = Math.PI / 2 } return K.Actor(d) }
     if (act === "walk" || act === "run") { d.from = [-16 + i * 3, side * 9.4]; d.to = [16 + i * 3, side * 9.4]; d.x = d.from[0]; d.z = d.from[1] }
     else if (act === "sit") { d.x = 6 + (i > 1 ? 26 : 0); d.z = side * 10.4; d.yaw = side > 0 ? Math.PI / 2 : -Math.PI / 2 }
     else { d.x = -2 + i * 2.4; d.z = side * 8.7; d.yaw = side > 0 ? Math.PI / 2 : -Math.PI / 2 }
@@ -516,14 +544,14 @@
       var sn = T.snaps[key]; if (!sn) { if (sc.world === "tower") K.setTiers(sc.floors); var o = K.buildScene(sc.world, "ext", { time: sc.world === "park" ? "dusk" : sc.time }); sn = T.snaps[key] = o.snap; sn.cam = o.cam }
       this.sn = sn; this.lt = -1;
       var acts = (sc.actors && sc.actors.length ? sc.actors : (sc.shot === "follow" || sc.shot === "closeup" ? [{ who: "", act: sc.shot === "closeup" ? "talk" : "walk" }] : [])); var has3 = sc.world === "street" || sc.world === "park"; if (S.cast && S.cast.length && !acts.length && sc.world === "park") acts = [{ who: "cast1", act: "talk" }]; this.actors = has3 ? acts.map(function (a, i) { return makeActor(K, a, i, T, S, sc.world) }) : [];
-      if (sc.world === "park" && this.actors.length) { var ax = 0, az = 0; this.actors.forEach(function (a) { ax += a.x; az += a.z }); ax /= this.actors.length; az /= this.actors.length; this.base = { t: [ax * .2, .3, az * .2], d: 1.9, yaw: Math.PI + .15, pitch: .05 } } else this.base = this.sn.cam;
+      if (sc.world === "park" && this.actors.length) { var ax = 0, az = 0; this.actors.forEach(function (a) { ax += a.from ? (a.from[0] + a.to[0]) / 2 : a.x; az += a.from ? (a.from[1] + a.to[1]) / 2 : a.z }); ax /= this.actors.length; az /= this.actors.length; this.base = { t: [ax * .2, .3, az * .2], d: 2.7, yaw: Math.PI + .15, pitch: .05 } } else this.base = this.sn.cam;
       var self = this; this.actors.forEach(function (a) { for (var q = 0; q < 6; q++) K.stepActor(a, .2) })
     },
     draw: function (g, t, p, pan, S) {
       var T = this.T; if (!T) { g.fillStyle = "#10141c"; g.fillRect(0, 0, S.w, S.h); return }
       var r = T.r, K = T.K, sc = this.sc; if (T.cur !== this) { K.use(this.sn); T.cur = this; this.lt = -1 }
       var dt = this.lt < 0 ? 0 : cl(t - this.lt, 0, .1); this.lt = t; K.stepDyn(dt); this.actors.forEach(function (a) { K.stepActor(a, dt) });
-      var c = (sc.world === "street" || (sc.world === "park" && (sc.shot === "follow" || sc.shot === "closeup"))) ? K.shotCam(sc.shot, p, { actors: this.actors, tight: sc.world === "park" }) : K.shotBase(sc.shot, p, this.base); Object.assign(r.cam, c);
+      var c = (sc.world === "street" || (sc.world === "park" && (sc.shot === "follow" || sc.shot === "closeup"))) ? K.shotCam(sc.shot, p, { actors: this.actors, tight: sc.world === "park" }) : K.shotBase(sc.shot, p, this.base); if (sc.world === "park" && c.pitch > .2) c.pitch = .2; Object.assign(r.cam, c);
       r.begin(); if (sc.world === "street") K.drawDyn(); this.actors.forEach(function (a) { K.drawActor(a) });
       if (this.sn.sky) r.draw(r.geo.sphere, W.G3D.M.trs(r.cam.t, null, [-100, -100, -100]), { c: [1, 1, 1], tex: this.sn.sky, unlit: true, sh: false, rim: 0 }); r.end();
       g.drawImage(r.cv, 0, 0, S.w, S.h);

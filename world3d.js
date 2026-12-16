@@ -495,9 +495,9 @@ function drawActor(a){const S=.2,H=a.h*(a.old?.97:1),k=H/1.7,b=a.f?.93:1,P=a.p=p
   hb(-.03,.022,0,1,hairM,[.1,.118,.086]);hb(-.045,-.01,0,1,hairM,[.095,.115,.088]);
   for(const sd of[1,-1]){hb(-.035,-.03,sd*.07,1,hairM,[.06,.098,.026])}
   if(hs==='long'){ /* long straight hair: many strands, swaying, backlit sheen */
-   const L0=a.f?.36:.2;for(let i=0;i<22;i++){const f2=i/21,psi=(.95+f2*(6.28-1.9)),cx2=Math.cos(psi),sz=Math.sin(psi),side=Math.abs(sz),j=((i*7919)%13)/13,hm=mm(a.hair.map(v=>v*(.8+j*.45)),{rough:.32,metal:.18,rim:.5}),
+   const L0=a.f?.36:.2;for(let i=0;i<34;i++){const f2=i/33,psi=(.95+f2*(6.28-1.9)),cx2=Math.cos(psi),sz=Math.sin(psi),side=Math.abs(sz),j=((i*7919)%13)/13,hm=mm(a.hair.map(v=>v*(.8+j*.45)),{rough:.32,metal:.18,rim:.5}),
     p1=[cx2*.088,.05,sz*.074],p2=[cx2*.098-.012,-.1,sz*.098],front=cx2>0.15,skip=cx2>.3,len=L0*(front?.85:1)*(.85+j*.3),p3=[(front?.03:cx2*.09-.035)+a.hsw*0,-.1-len-(front?.12:.18),sz*.108+a.hsw*.05*(1+side)+sz*.01];
-    if(skip)continue;r.limb(HW(...p1),HW(...p2),.026*kh*k*S,hm,false);r.limb(HW(...p2),HW(...p3),.022*kh*k*S,hm,false);r.draw(G().sphere,M.trs(HW(...p3),null,.014*kh*k*S),hm)}
+    if(skip)continue;r.limb(HW(...p1),HW(...p2),.02*kh*k*S,hm,false);r.limb(HW(...p2),HW(...p3),.017*kh*k*S,hm,false);r.draw(G().sphere,M.trs(HW(...p3),null,.011*kh*k*S),hm)}
    for(const sd of[1,-1]){[[.0,-.05,.088,.03,.075,.022],[.008,-.18,.1,.03,.09,.02],[.02,-.31,.108,.026,.09,.018]].forEach(q=>hb(q[0],q[1],sd*q[2]+sd*a.hsw*.01,1,hairM,[q[3],q[4],q[5]]))}}
   else if(hs==='bun'){hb(-.1,.1,0,1,hairM,[.04,.04,.04])}
   else if(hs==='short'){for(const sd of[1,-1])hb(-.035,-.01,sd*.075,1,hairM,[.07,.085,.02])}}
@@ -530,7 +530,7 @@ function parkScene(){const P=parkTex();sd=11;
  for(let i=-40;i<40;i++){const x=i*.5,z=1.9+Math.sin(x*.12)*.8;add(G().box,M.trs([x,.003,z],[0,-Math.atan(Math.cos(x*.12)*.096),0],[.55,.006,.85]),{c:[1,1,1],tex:P.p,uvs:[1,1],rough:.95,key:'path'})}
  for(let x=-40;x<40;x+=.17)add(G().cyl,M.trs([x,.095,6.2+Math.sin(x*.05)*.4],null,[.0035,.19,.0035]),{c:[.05,.05,.06],rough:.5,metal:.6,key:'fn'});
  for(const y of[.06,.17])add(G().box,M.trs([0,y,6.2],null,[80,.004,.005]),{c:[.05,.05,.06],rough:.5,metal:.6,key:'fr'});
- bigTree(2.2,-.4,2.9,1.55);bigTree(-5.5,3.4,3.1,1.7);bigTree(8.5,4.6,2.7,1.5);bigTree(-14,6,3.2,1.8);bigTree(15,8,3.0,1.8);
+ bigTree(5.2,1.6,2.9,1.5);bigTree(-5.6,2.6,3.1,1.7);bigTree(9.5,4.6,2.7,1.5);bigTree(-12,5,3.2,1.8);bigTree(15,8,3.0,1.8);
  for(let i=0;i<16;i++){const x=-60+i*7.4+rnd()*2,z=14+rnd()*30;bigTree(x,z,2.4+rnd()*1.2,1.2+rnd()*.8)}
  for(let i=0;i<9;i++){const x=-48+i*11+rnd()*3,z=-28-rnd()*30;bigTree(x,z,2.2+rnd(),1.1+rnd()*.7)}
  const bx=-3.2,bz=1.9;add(G().box,M.trs([bx,.085,bz],null,[.34,.012,.09]),{c:[.38,.24,.14],rough:.7,key:'bn'});add(G().box,M.trs([bx,.145,bz+.045],null,[.34,.07,.01]),{c:[.38,.24,.14],rough:.7,key:'bn'});for(const s of[-1,1])add(G().box,M.trs([bx+s*.15,.045,bz],null,[.012,.09,.09]),{c:[.08,.08,.09],rough:.5,metal:.6,key:'bnl'});
