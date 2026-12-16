@@ -97,6 +97,7 @@ if(!window.DOMPurify){window.DOMPurify={sanitize:function(h){return String(h).re
 <script src="mindmap.js" defer></script>
 <script src="debate.js" defer></script>
 <script src="appbuilder.js" defer></script>
+<script src="coderun.js" defer></script>
 <script src="city3d.js" defer></script>
 <script src="ui2.js" defer></script>
 <script src="exportfile.js" defer></script>
@@ -4519,7 +4520,7 @@ const _phrCode=function(code,lang){
   const _hl=window.hljs; // highlight.js comes from a CDN — if it is slow/blocked, show plain code instead of failing the whole message
   const valid=!!(_hl&&lang&&_hl.getLanguage(lang));
   let hl;try{hl=_hl?(valid?_hl.highlight(str,{language:lang}).value:_hl.highlightAuto(str).value):escapeHtml(str)}catch(_e){hl=escapeHtml(str)}
-  const runnable=["javascript","js","html"].includes(l);
+  const runnable=["javascript","js","html","python","py","svg"].includes(l);
   const runBtn=runnable?`<button class="code-tool-btn" onclick="runCodeBlock(this,'${enc}','${l}')">▶ Run</button>`:"";
   return`<div class="code-block-wrapper"><div class="code-header"><span style="display:flex;align-items:center;gap:8px"><span style="font-size:12px;color:#888;font-family:'Space Mono',monospace;letter-spacing:0.5px">${l}</span><span style="font-size:10px;color:#555;font-family:'Space Mono',monospace">· ${lines} ln</span></span><div class="code-tools">${runBtn}<button class="code-tool-btn" onclick="sendToCanvas('${enc}')">📤 Canvas</button><button class="code-tool-btn" onclick="toggleFsCode(this)">⛶ Full</button><button class="code-tool-btn copy-code-btn" data-code="${enc}">⎘ Copy</button></div></div><pre><code class="hljs ${lang}">${hl}</code></pre></div>`;
 };
@@ -4762,25 +4763,47 @@ async function send(){
   /* Phraortes media-intent router: decides video / image / chat from the whole message (negation, questions, code-asks, implicit requests) */
   const _phrIntent=(()=>{
    const norm=s=>String(s||"").replace(/ي/g,"ی").replace(/ك/g,"ک").replace(/[‌‏]/g," ").replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).toLowerCase();
+  
+   /* ---- typo / spelling / transliteration / multi-language tolerance: map every word to a canonical noun or verb ---- */
+   const LEX={video:"ویدیو ویدئو ویديو فيديو وديو ویدو ودیو ویدیوو ویدیوی کلیپ کلیپی ریلز ریل انیمیشن انیمشن موشن تیزر فیلم فلیم فیلمی فلیمی video vidio vidoe vedio viedo vidéo vídeo videoo videos clip clips reel reels animation animations animated animate movie film flim teaser trailer footage klip filim vidyo animeyshen animashen",
+    image:"عکس عکز اکس عکسی تصویر تصاویر تسویر تصویری پوستر پستر والپیپر ولپیپر لوگو لگو نقاشی پرتره پورتره آواتار بنر کاور ایلاستریشن تصویرسازی صوره صورة صور image images imag imge img imgs imagee pic pics picture pictures pitcure pcture photo photos phto foto fotos fotografia photograph poster wallpaper logo portrait avatar banner cover illustration artwork painting sketch drawing thumbnail imagen bild resim görsel fotoğraf aks tasvir",
+    make:"بساز بسازی بسازید بسازین بسازم بسازش بسازبرام درستکن ایجاد تولید خلق طراحی بکش بکشی ساخت بزن بدی بده make create generate gen produce render build draw paint craft compose design mak creat genrate gnerate generat rendr besaz besazi crea genera génère genere générer créer erstelle yap olustur اصنع ارسم أنشئ"};
+   const MAP={},FIRST={};Object.keys(LEX).forEach(k=>LEX[k].split(" ").forEach(w=>{const n=norm(w);MAP[n]=k;(FIRST[n[0]]=FIRST[n[0]]||[]).push(n)}));
+   const CAN={video:"ویدیو",image:"عکس",make:"بساز"},STOP=new Set("pick pink pickup piece price brief cove cover covers over mark made mad maker draft drawn crew raw row clipper film's flips films".split(" ")),KEEP=new Set(["cover","films"]);
+   const PSUF=/(?:هایی|های|ها|ایی|ای|ی|و|رو|را|ش|م|ت|مون|تون|شون|ه|ا)$/;
+   function ed(a,b){const m=a.length,n=b.length;if(Math.abs(m-n)>2)return 9;const d=[];for(let i=0;i<=m;i++){d[i]=[i];}for(let j=0;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++){d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1)}return d[m][n]}
+   function canon(t){return t.replace(/[\p{L}\p{N}_]+/gu,w=>{let x=w.replace(/(.)\1{2,}/gu,"$1");if(x.length<3)return w;const cands=[x];if(PSUF.test(x))cands.push(x.replace(PSUF,""));if(/s$/.test(x))cands.push(x.slice(0,-1));
+     for(const c of cands){if(MAP[c])return CAN[MAP[c]]}
+     if(STOP.has(x))return w;
+     for(const c of cands){if(c.length<4||!/^[a-zA-Z؀-ۿÀ-ɏ]+$/u.test(c))continue;const pool=FIRST[c[0]]||[],lim=c.length>=8?2:1;for(const L of pool){if(L.length<4)continue;if(ed(c,L)<=lim)return CAN[MAP[L]]}}
+     return w})}
    const SUF="(?:ها|های|ی|ای|ا|و|رو|را|ش|م|مو|تو|ت|مون)?";
    const VN="ویدیو|ویدئو|کلیپ|ریلز|ریل|انیمیشن|موشن|تیزر|فیلم|سینمایی|video|videos|clip|reel|animation|animated|short film|movie|teaser|trailer|footage";
    const IN="عکس|تصویر|پوستر|والپیپر|لوگو|نقاشی|پرتره|آواتار|بنر|کاور|ایلاستریشن|تصویرسازی|طرح|image|images|picture|pictures|photo|photos|photograph|pic|pics|poster|wallpaper|logo|portrait|avatar|banner|cover|illustration|artwork|painting|sketch|drawing";
    const mk=l=>new RegExp("(?<![\\p{L}\\p{N}])(?:"+l+")"+SUF+"(?![\\p{L}\\p{N}])","giu");
    const VID=mk(VN),IMG=mk(IN);
    const MAKE=/(?<![\p{L}])(بساز|بسازی|بسازید|درست کن|درست کنی|تولید کن|تولید کنی|خلق کن|طراحی کن|طراحی کنی|بکش|بکشی|نقاشی کن|رندر کن|بده|بدی|بزن|دربیار|آماده کن|create|make|generate|produce|render|draw|paint|design|animate|imagine|illustrate|sketch|craft|build|compose|show me|give me|i want|i need|می ?خوام|میخوام|می ?خواهم|نیاز دارم|لازم دارم)(?![\p{L}])/iu;
-   const HOWTO=/(?<![\p{L}])(چطور|چگونه|چه ?جوری|چجوری|آموزش|یاد بگیر|اصول|الگوریتم|how (do|can|to|does|would)|tutorial|learn|explain|what is|what's|چیه|چیست|یعنی چی|تفاوت|فرق|difference|بهترین (اپ|برنامه|سایت|نرم)|best (app|tool|software|site)|code|کد|html|css|svg|python|javascript|react|api|script|ocr|translate|ترجمه|خلاصه|summar|analy[sz]e|تحلیل|توصیف|describe|review|نقد|prompt for|پرامپت)(?![\p{L}])/iu;
+   const HOWTO=/(?<![\p{L}])(چطور|چگونه|چه ?جوری|چجوری|آموزش|یاد بگیر|اصول|الگوریتم|how (do|can|to|does|would)|tutorial|learn|explain|what is|what's|چیه|چیست|یعنی چی|تفاوت|فرق|difference|بهترین (اپ|برنامه|سایت|نرم)|best (app|tool|software|site)|code|کد|html|css|svg|python|javascript|react|api|script|ocr|translate|ترجمه|خلاصه|summar|analy[sz]e|تحلیل|توصیف|describe|review|نقد|prompt for|پرامپت|tips?|ایده|نکته|نکات|لیست|list|ranking|news|خبر|قیمت|price|خرید|buy|download|دانلود|resize|crop|edit(?:ing|or)?|ویرایش|ادیت|compress|convert|تبدیل|فیلتر|filter|metadata|سایز|اندازه|format|فرمت|فایل|file|upload|آپلود|vs|versus)(?![\p{L}])/iu;
    const APPMOD=/(اپ|اپلیکیشن|برنامه|سایت|وب ?سایت|app|website|software|player|editor|ادیتور|پلیر|گالری|gallery|downloader|دانلودر|plugin|افزونه|پلتفرم|platform|bot|ربات)\s+(?:[\p{L}\p{N}]+\s+){0,2}$/iu;
    const NEGB=/(نمی ?خوا[مه]|نمی ?خواهم|نیازی ?به|لازم ?ندارم|احتیاج ?ندارم|بدون|به ?جای|بجای|فقط نه|نه|don'?t (?:want|need|make)|do not (?:want|need|make)|no|not|without|instead of|rather than|never|skip|avoid|isn'?t|aren'?t)[\s:()\-]*(?:a|an|any|the|یه|یک|هیچ)?\s*$/iu;
-   const NEGA=/^[\s,،.:;()\-]*(?:نمی ?خوا[مه]|نمی ?خواد|نمیخواد|لازم نیست|نمیخوام|نخواه|نساز|نسازی|نکش|نکن|not needed|isn'?t needed|is not needed|no thanks|not wanted|please no|is not required|not required|\(?no\b)/iu;
+   const NEGA=/^[\s,،.:;()\-]*(?:نمی ?خوا[مه]|نمی ?خواد|نمیخواد|لازم نیست|نمیخوام|نخواه|نساز|نسازی|نکش|نکن|not needed|isn'?t needed|is not needed|no thanks|not wanted|please no|is not required|not required)/iu;
    const find=(re,t)=>{const out=[];re.lastIndex=0;let m;while((m=re.exec(t))){const b=t.slice(Math.max(0,m.index-26),m.index),a=t.slice(m.index+m[0].length,m.index+m[0].length+26);const neg=NEGB.test(b)||NEGA.test(a)||/^[^.!؟?\n]{0,14}(?:نساز|نسازی|نکش|نکن|don'?t make)/iu.test(a);const app=APPMOD.test(t.slice(Math.max(0,m.index-30),m.index));out.push({i:m.index,neg,app})}return out};
    const VCUE=[/(?<![\p{L}])(انیمیت|animate|زنده کن|حرکت بده|تایم ?لپس|time-?lapse|slow[- ]?motion|اسلو ?موشن|drone shot|aerial shot|tracking shot|dolly|pan(ning)?\b|نمای هوایی|نمای نزدیک|close-?up|crane shot|follow shot|orbit shot|سکانس|صحنه|scene \d|shot \d|scene:|شات|دوربین (?:حرکت|می ?ره|میره|دنبال|می ?چرخه)|camera (?:moves|follows|pans|orbits|tracks|rises|pulls))(?![\p{L}])/giu,/(\d+)\s*(?:ثانیه|دقیقه|second|sec|seconds|minute|minutes|min)\b/giu,/(?<![\p{L}])(cinematic|سینمایی|storyboard|استوری ?بورد|closing line|opening scene|fade (?:in|out))(?![\p{L}])/giu];
    const ICUE=[/(?<![\p{L}])(photo-?realistic|hyper-?realistic|ultra[- ]?detailed|8k|4k|octane|unreal engine|studio lighting|bokeh|بوکه|فتورئال|تمام ?رئال|--ar \d|--v \d|concept art|digital art|oil painting|watercolor|آبرنگ|رنگ ?روغن|flat lay|macro shot|35mm|85mm|f\/\d)(?![\p{L}])/giu];
    const cnt=(res,t)=>res.reduce((n,r)=>{r.lastIndex=0;return n+(t.match(r)||[]).length},0);
-   function detect(raw,o){o=o||{};const t=norm(raw).trim();if(!t||t.length>6000)return null;if(/^\/video\b/.test(t))return"video";if(/^\/imagine\b/.test(t))return"image";
+   function detect(raw,o){o=o||{};const t=canon(norm(raw)).trim();if(!t||t.length>6000)return null;if(/^\/video\b/.test(t))return"video";if(/^\/imagine\b/.test(t))return"image";
     const vs=find(VID,t),is=find(IMG,t),vPos=vs.filter(x=>!x.neg&&!x.app),iPos=is.filter(x=>!x.neg&&!x.app),vNeg=vs.some(x=>x.neg),iNeg=is.some(x=>x.neg),howto=HOWTO.test(t),make=MAKE.test(t),short=t.length<46;
     const hasQ=/[?؟]\s*$/.test(t),vc=cnt(VCUE,t),ic=cnt(ICUE,t);
-    if(howto&&!(make&&t.length>80))return null; /* questions/code/tutorials stay chat */
+    if(howto&&!(make&&t.length>80)&&!(vc>=3&&t.length>120))return null; /* questions/code/tutorials stay chat */
     if(hasQ&&short&&/(می ?تونی|میتونی|can you|could you|are you able|قابلیت|امکان)/.test(t))return null; /* capability questions */
+    const kn=/^(?:[\s"'(\[]*(?:please|pls|لطفا|لطفاً|یه|یک|a|an|some|the|برام|برایم|for me)\s+)*/;
+    const nounVerb=/(ویدیو|عکس)(?:\s+[^\s.!?؟]+){0,4}?\s+(?:کن|بکن|کنی|کنید|بکنید|بکنی)(?![\p{L}])/u.test(t);
+    const emoV=/[🎬🎥📹📽🎞]/u.test(raw),emoI=/[🖼📷📸🎨🖌]/u.test(raw);
+    const BAREX=/(?<![\p{L}])(recommend(?:ation|ations)?|suggest(?:ion|ions)?|توصیه|پیشنهاد|معرفی|درباره|about|story|داستان|بهترین|best|top|review|رتبه)(?![\p{L}])/iu;
+    const bare=!hasQ&&t.length<=220&&!howto&&!BAREX.test(t)&&(()=>{const r=t.replace(kn,"");return /^ویدیو(?![\p{L}])/u.test(r)?"video":/^عکس(?![\p{L}])/u.test(r)?"image":null})();
+    if(!make&&(nounVerb||emoV||emoI||bare)){if(vPos.length&&(emoV||bare==="video"||nounVerb&&!iPos.length))return"video";if(iPos.length&&(emoI||bare==="image"||nounVerb))return"image";if(emoV&&!iPos.length)return"video";if(emoI&&!vPos.length)return"image"}
+    if(!make&&!howto&&((vPos.length&&iNeg&&!iPos.length)||(vNeg&&!vPos.length&&iPos.length&&!iNeg&&false)))return vPos.length?"video":null;
+    if(!make&&!howto&&vNeg&&iPos.length&&!vPos.length)return"image";
     /* explicit nouns + a make-verb */
     if(vPos.length&&make&&!(iPos.length&&!vNeg&&false))return"video";
     if(iPos.length&&make&&!vPos.length)return"image";
@@ -4798,10 +4821,16 @@ async function send(){
   
   const _imgNoun=/(عکس|تصویر|تصاویر|والپیپر|پوستر|لوگو|نقاشی|پرتره|image|picture|photo|photograph|wallpaper|poster|logo|portrait|artwork|illustration)/i,_imgVerb=/(بساز|بسازی|بکش|بکشی|درست کن|خلق|تولید|طراحی|بده|بسازید|generate|create|make|draw|render|design|produce|imagine)/i,_imgNot=/(کد|code|html|css|svg|python|javascript|سایت|website|اپ|app\b|بازی|game|photoshop|canva|figma|آموزش|tutorial|how to|چطور|چگونه|ocr|تحلیل|analy[sz]e|describe|توصیف)/i;
   const _vidNoun=/(ویدیو|ویدئو|کلیپ|ریلز|انیمیشن|\bvideo\b|\bclip\b|\breel\b|animation)/i,_vidVerb=/(بساز|بسازی|درست کن|تولید|خلق|بده|create|make|generate|produce|render|design)/i;
-  const _intent=useVision?(/^\/(video|imagine)/i.test(txt)?_phrIntent.detect(txt):null):_phrIntent.detect(txt);
-  if(_intent==='video'&&window.PHR_VIDEO){if(window.PHR_VIDEO){PHR_VIDEO.fromChat("a-"+idx,txt,chat,dispHtml,idx);return}}
-  const isImg=_intent==='image'||(_intent==='video'&&!window.PHR_VIDEO&&false);
-  if(isImg){if(window.PHR_IMG&&PHR_IMG.direct)PHR_IMG.direct("a-"+idx,chat,dispHtml,txt,idx);else animImgLoader("a-"+idx,chat,dispHtml,txt,idx);return}
+  let _intent=useVision?(/^\/(video|imagine)/i.test(txt)?_phrIntent.detect(txt):null):_phrIntent.detect(txt),_mTxt=txt;
+  const _lm=window._lastMedia,_nt=_phrIntent.norm(txt).trim();
+  if(!useVision&&_lm&&_nt.length<60){
+    if(!_intent&&/(یکی دیگه|یه دیگه|یکی دیگر|دوباره|یک بار دیگه|یه بار دیگه|بازم|یکی مشابه|مثل همین|another|again|one more|regenerate|variation|redo|retry)/.test(_nt)){_intent=_lm.k;_mTxt=_lm.txt}
+    else if(_intent&&/(ازش|از همین|همینو|همین رو|همین|از این|ازین|اینو|این رو|اونو|اون رو|of it|of this|of that|from this|from it|this one|that one)/.test(_nt)){_mTxt=_lm.txt+" — "+txt}
+  }
+  if(_intent)window._lastMedia={k:_intent,txt:_mTxt};
+  if(_intent==='video'&&window.PHR_VIDEO){PHR_VIDEO.fromChat("a-"+idx,_mTxt,chat,dispHtml,idx);return}
+  const isImg=_intent==='image';
+  if(isImg){if(window.PHR_IMG&&PHR_IMG.direct)PHR_IMG.direct("a-"+idx,chat,dispHtml,_mTxt,idx);else animImgLoader("a-"+idx,chat,dispHtml,_mTxt,idx);return}
   document.getElementById("a-"+idx).innerHTML=`<div class="dynamic-loader"><div class="dot-matrix"><span></span><span></span><span></span></div></div>`;
   const isCodeQuery=/(code|bug|debug|python|javascript|html|css|react|api|sql|function|algorithm|باگ|کد|پایتون|دیباگ|برنامه|الگوریتم)/i.test(txt);
   const loaderType=activeModel==="2.7"?"think":isCodeQuery||activeModel==="2.6"?"code":activeModel==="2.5"?"think":"chat";
@@ -4810,7 +4839,7 @@ async function send(){
   const activePersonaObj=customPersonas.find(p=>p.id===activePersonaId);
   if(activePersonaObj)sys+=` You are currently acting as a custom assistant the user built and named "${activePersonaObj.name}". Follow these user-defined instructions closely and stay in this persona consistently for the rest of the conversation: ${activePersonaObj.instructions}`;
   if(activeModel==="2.7")sys+="You are Sovereign 2.7, Phraortes' most advanced core — built for large, complex, professional-grade projects. Take the time to think through edge cases and long-term maintainability; a longer, more deliberate, thorough response is expected and welcome here.";
-  else if(activeModel==="2.6"||isCodeQuery)sys+="You are Apex 2.6, expert coder and senior developer. Think through the approach briefly, then write clean, correct, well-formatted code with proper syntax highlighting. Explain non-obvious parts concisely.";
+  else if(activeModel==="2.6"||isCodeQuery)sys+="You are Apex 2.6, a senior engineer. CODE QUALITY RULES: (1) Before writing, silently decide the architecture, data model and edge cases (empty input, huge input, invalid input, async failures, mobile Safari quirks). (2) Deliver COMPLETE, runnable code — never placeholders, never \"...rest of code\", never pseudo-code; one file unless the task truly needs several. (3) Prefer the simplest correct design; name things clearly; small functions; comments only for the non-obvious why. (4) Validate inputs, handle errors with useful messages, never swallow exceptions silently. (5) Code that will be previewed in a sandboxed frame must not rely on alert/confirm/prompt, must wrap localStorage in try/catch, and must work offline. (6) For logic-heavy code add a few console.assert self-checks that pass. (7) Re-read your code once before answering: fix off-by-one errors, undefined variables, missing awaits and wrong event names. (8) Use the user\u0027s language for explanations, keep identifiers and code in English, and end with at most 3 short sentences: what it does, how to run it, one next improvement.";
   else if(activeModel==="2.5")sys+="You are Intellect 2.5, expert in deep research and analysis.";
   else sys+="You are Prime 2.4, fast and precise for everyday tasks. Keep responses brief and to the point by default — don't over-elaborate or add lengthy reasoning unless the user's question genuinely calls for it.";
   if(/^(🔬|🔭) /.test(txt||"")){const _deep=txt.startsWith("🔭");sys+=`\n\nDEEP RESEARCH MODE. The user wants a genuinely researched answer, not a recalled one. Protocol: (1) In your FIRST tool round, call web_search ${_deep?"5 to 6":"3"} times IN PARALLEL with differently-angled queries (definitions, latest data, expert/primary sources, counter-views). (2) Then call read_url on the ${_deep?"4 to 6":"2 to 3"} most authoritative results IN PARALLEL. (3) If a key fact is still missing, do one more round of targeted searches. (4) Write a structured report in the user's language: a 2-3 line bottom line first, then clear sections with headings, concrete numbers/dates, where sources disagree say so, and end with a short 'What is still uncertain' list. Only state facts you actually found in tool results; never invent a source. ${_deep?"Finish by offering the report as a PDF via a pdf-report block if that feature is available. After the report ALSO output a ```board block that maps your evidence. Format: title: ...  then one line per source  s1: Title | https://url | high/medium/low credibility | short quote  and one line per key claim  claim: the claim text -> s1, s3  (list which sources support it; claims with no source: write -> none and say so honestly). Only use sources you actually read.":""}`}
@@ -4862,12 +4891,12 @@ async function send(){
       }catch(_e){}
     }
     if(isCodeQuery&&!useVision){
-      const jsMatch=full.match(/```(?:javascript|js)\n([\s\S]*?)```/);
-      if(jsMatch&&jsMatch[1].trim().length>5){
-        const err=await silentRunJS(jsMatch[1]);
+      const jsMatch=full.match(/```(javascript|js|html)\n([\s\S]*?)```/);
+      if(jsMatch&&jsMatch[2].trim().length>5){
+        const err=window.PHR_CHECK?await PHR_CHECK(jsMatch[2],jsMatch[1]):await silentRunJS(jsMatch[2]);
         if(err){
           try{
-            const fixMsgs=[...apiMsgs,{role:"assistant",content:full},{role:"user",content:`Running that code produced this error: "${err}". Please fix it and reply with the corrected full response.`}];
+            const fixMsgs=[...apiMsgs,{role:"assistant",content:full},{role:"user",content:`Running that code produced this error: "${err}". Find the root cause, fix it, and reply with the corrected COMPLETE code block (no omissions) plus one short sentence on what was wrong.`}];
             const fixed=await fetchAI(fixMsgs,false,true);
             if(fixed){full=fixed;corrected=true}
           }catch(e){}
