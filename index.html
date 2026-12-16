@@ -4762,62 +4762,67 @@ async function send(){
   addUI(dispHtml||"[Media]","user","u-"+idx,txt);addUI("","ai","a-"+idx,"");
   /* Phraortes media-intent router: decides video / image / chat from the whole message (negation, questions, code-asks, implicit requests) */
   const _phrIntent=(()=>{
-   const norm=s=>String(s||"").replace(/ي/g,"ی").replace(/ك/g,"ک").replace(/[‌‏]/g," ").replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).toLowerCase();
-  
-   /* ---- typo / spelling / transliteration / multi-language tolerance: map every word to a canonical noun or verb ---- */
-   const LEX={video:"ویدیو ویدئو ویديو فيديو وديو ویدو ودیو ویدیوو ویدیوی کلیپ کلیپی ریلز ریل انیمیشن انیمشن موشن تیزر فیلم فلیم فیلمی فلیمی video vidio vidoe vedio viedo vidéo vídeo videoo videos clip clips reel reels animation animations animated animate movie film flim teaser trailer footage klip filim vidyo animeyshen animashen",
-    image:"عکس عکز اکس عکسی تصویر تصاویر تسویر تصویری پوستر پستر والپیپر ولپیپر لوگو لگو نقاشی پرتره پورتره آواتار بنر کاور ایلاستریشن تصویرسازی صوره صورة صور image images imag imge img imgs imagee pic pics picture pictures pitcure pcture photo photos phto foto fotos fotografia photograph poster wallpaper logo portrait avatar banner cover illustration artwork painting sketch drawing thumbnail imagen bild resim görsel fotoğraf aks tasvir",
-    make:"بساز بسازی بسازید بسازین بسازم بسازش بسازبرام درستکن ایجاد تولید خلق طراحی بکش بکشی ساخت بزن بدی بده make create generate gen produce render build draw paint craft compose design mak creat genrate gnerate generat rendr besaz besazi crea genera génère genere générer créer erstelle yap olustur اصنع ارسم أنشئ"};
-   const MAP={},FIRST={};Object.keys(LEX).forEach(k=>LEX[k].split(" ").forEach(w=>{const n=norm(w);MAP[n]=k;(FIRST[n[0]]=FIRST[n[0]]||[]).push(n)}));
-   const CAN={video:"ویدیو",image:"عکس",make:"بساز"},STOP=new Set("pick pink pickup piece price brief cove cover covers over mark made mad maker draft drawn crew raw row clipper film's flips films".split(" ")),KEEP=new Set(["cover","films"]);
-   const PSUF=/(?:هایی|های|ها|ایی|ای|ی|و|رو|را|ش|م|ت|مون|تون|شون|ه|ا)$/;
-   function ed(a,b){const m=a.length,n=b.length;if(Math.abs(m-n)>2)return 9;const d=[];for(let i=0;i<=m;i++){d[i]=[i];}for(let j=0;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++){d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1)}return d[m][n]}
-   function canon(t){return t.replace(/[\p{L}\p{N}_]+/gu,w=>{let x=w.replace(/(.)\1{2,}/gu,"$1");if(x.length<3)return w;const cands=[x];if(PSUF.test(x))cands.push(x.replace(PSUF,""));if(/s$/.test(x))cands.push(x.slice(0,-1));
-     for(const c of cands){if(MAP[c])return CAN[MAP[c]]}
-     if(STOP.has(x))return w;
-     for(const c of cands){if(c.length<4||!/^[a-zA-Z؀-ۿÀ-ɏ]+$/u.test(c))continue;const pool=FIRST[c[0]]||[],lim=c.length>=8?2:1;for(const L of pool){if(L.length<4)continue;if(ed(c,L)<=lim)return CAN[MAP[L]]}}
-     return w})}
-   const SUF="(?:ها|های|ی|ای|ا|و|رو|را|ش|م|مو|تو|ت|مون)?";
-   const VN="ویدیو|ویدئو|کلیپ|ریلز|ریل|انیمیشن|موشن|تیزر|فیلم|سینمایی|video|videos|clip|reel|animation|animated|short film|movie|teaser|trailer|footage";
-   const IN="عکس|تصویر|پوستر|والپیپر|لوگو|نقاشی|پرتره|آواتار|بنر|کاور|ایلاستریشن|تصویرسازی|طرح|image|images|picture|pictures|photo|photos|photograph|pic|pics|poster|wallpaper|logo|portrait|avatar|banner|cover|illustration|artwork|painting|sketch|drawing";
-   const mk=l=>new RegExp("(?<![\\p{L}\\p{N}])(?:"+l+")"+SUF+"(?![\\p{L}\\p{N}])","giu");
-   const VID=mk(VN),IMG=mk(IN);
-   const MAKE=/(?<![\p{L}])(بساز|بسازی|بسازید|درست کن|درست کنی|تولید کن|تولید کنی|خلق کن|طراحی کن|طراحی کنی|بکش|بکشی|نقاشی کن|رندر کن|بده|بدی|بزن|دربیار|آماده کن|create|make|generate|produce|render|draw|paint|design|animate|imagine|illustrate|sketch|craft|build|compose|show me|give me|i want|i need|می ?خوام|میخوام|می ?خواهم|نیاز دارم|لازم دارم)(?![\p{L}])/iu;
-   const HOWTO=/(?<![\p{L}])(چطور|چگونه|چه ?جوری|چجوری|آموزش|یاد بگیر|اصول|الگوریتم|how (do|can|to|does|would)|tutorial|learn|explain|what is|what's|چیه|چیست|یعنی چی|تفاوت|فرق|difference|بهترین (اپ|برنامه|سایت|نرم)|best (app|tool|software|site)|code|کد|html|css|svg|python|javascript|react|api|script|ocr|translate|ترجمه|خلاصه|summar|analy[sz]e|تحلیل|توصیف|describe|review|نقد|prompt for|پرامپت|tips?|ایده|نکته|نکات|لیست|list|ranking|news|خبر|قیمت|price|خرید|buy|download|دانلود|resize|crop|edit(?:ing|or)?|ویرایش|ادیت|compress|convert|تبدیل|فیلتر|filter|metadata|سایز|اندازه|format|فرمت|فایل|file|upload|آپلود|vs|versus)(?![\p{L}])/iu;
-   const APPMOD=/(اپ|اپلیکیشن|برنامه|سایت|وب ?سایت|app|website|software|player|editor|ادیتور|پلیر|گالری|gallery|downloader|دانلودر|plugin|افزونه|پلتفرم|platform|bot|ربات)\s+(?:[\p{L}\p{N}]+\s+){0,2}$/iu;
-   const NEGB=/(نمی ?خوا[مه]|نمی ?خواهم|نیازی ?به|لازم ?ندارم|احتیاج ?ندارم|بدون|به ?جای|بجای|فقط نه|نه|don'?t (?:want|need|make)|do not (?:want|need|make)|no|not|without|instead of|rather than|never|skip|avoid|isn'?t|aren'?t)[\s:()\-]*(?:a|an|any|the|یه|یک|هیچ)?\s*$/iu;
-   const NEGA=/^[\s,،.:;()\-]*(?:نمی ?خوا[مه]|نمی ?خواد|نمیخواد|لازم نیست|نمیخوام|نخواه|نساز|نسازی|نکش|نکن|not needed|isn'?t needed|is not needed|no thanks|not wanted|please no|is not required|not required)/iu;
-   const find=(re,t)=>{const out=[];re.lastIndex=0;let m;while((m=re.exec(t))){const b=t.slice(Math.max(0,m.index-26),m.index),a=t.slice(m.index+m[0].length,m.index+m[0].length+26);const neg=NEGB.test(b)||NEGA.test(a)||/^[^.!؟?\n]{0,14}(?:نساز|نسازی|نکش|نکن|don'?t make)/iu.test(a);const app=APPMOD.test(t.slice(Math.max(0,m.index-30),m.index));out.push({i:m.index,neg,app})}return out};
-   const VCUE=[/(?<![\p{L}])(انیمیت|animate|زنده کن|حرکت بده|تایم ?لپس|time-?lapse|slow[- ]?motion|اسلو ?موشن|drone shot|aerial shot|tracking shot|dolly|pan(ning)?\b|نمای هوایی|نمای نزدیک|close-?up|crane shot|follow shot|orbit shot|سکانس|صحنه|scene \d|shot \d|scene:|شات|دوربین (?:حرکت|می ?ره|میره|دنبال|می ?چرخه)|camera (?:moves|follows|pans|orbits|tracks|rises|pulls))(?![\p{L}])/giu,/(\d+)\s*(?:ثانیه|دقیقه|second|sec|seconds|minute|minutes|min)\b/giu,/(?<![\p{L}])(cinematic|سینمایی|storyboard|استوری ?بورد|closing line|opening scene|fade (?:in|out))(?![\p{L}])/giu];
-   const ICUE=[/(?<![\p{L}])(photo-?realistic|hyper-?realistic|ultra[- ]?detailed|8k|4k|octane|unreal engine|studio lighting|bokeh|بوکه|فتورئال|تمام ?رئال|--ar \d|--v \d|concept art|digital art|oil painting|watercolor|آبرنگ|رنگ ?روغن|flat lay|macro shot|35mm|85mm|f\/\d)(?![\p{L}])/giu];
-   const cnt=(res,t)=>res.reduce((n,r)=>{r.lastIndex=0;return n+(t.match(r)||[]).length},0);
-   function detect(raw,o){o=o||{};const t=canon(norm(raw)).trim();if(!t||t.length>6000)return null;if(/^\/video\b/.test(t))return"video";if(/^\/imagine\b/.test(t))return"image";
-    const vs=find(VID,t),is=find(IMG,t),vPos=vs.filter(x=>!x.neg&&!x.app),iPos=is.filter(x=>!x.neg&&!x.app),vNeg=vs.some(x=>x.neg),iNeg=is.some(x=>x.neg),howto=HOWTO.test(t),make=MAKE.test(t),short=t.length<46;
-    const hasQ=/[?؟]\s*$/.test(t),vc=cnt(VCUE,t),ic=cnt(ICUE,t);
-    if(howto&&!(make&&t.length>80)&&!(vc>=3&&t.length>120))return null; /* questions/code/tutorials stay chat */
-    if(hasQ&&short&&/(می ?تونی|میتونی|can you|could you|are you able|قابلیت|امکان)/.test(t))return null; /* capability questions */
-    const kn=/^(?:[\s"'(\[]*(?:please|pls|لطفا|لطفاً|یه|یک|a|an|some|the|برام|برایم|for me)\s+)*/;
-    const nounVerb=/(ویدیو|عکس)(?:\s+[^\s.!?؟]+){0,4}?\s+(?:کن|بکن|کنی|کنید|بکنید|بکنی)(?![\p{L}])/u.test(t);
-    const emoV=/[🎬🎥📹📽🎞]/u.test(raw),emoI=/[🖼📷📸🎨🖌]/u.test(raw);
-    const BAREX=/(?<![\p{L}])(recommend(?:ation|ations)?|suggest(?:ion|ions)?|توصیه|پیشنهاد|معرفی|درباره|about|story|داستان|بهترین|best|top|review|رتبه)(?![\p{L}])/iu;
-    const bare=!hasQ&&t.length<=220&&!howto&&!BAREX.test(t)&&(()=>{const r=t.replace(kn,"");return /^ویدیو(?![\p{L}])/u.test(r)?"video":/^عکس(?![\p{L}])/u.test(r)?"image":null})();
-    if(!make&&(nounVerb||emoV||emoI||bare)){if(vPos.length&&(emoV||bare==="video"||nounVerb&&!iPos.length))return"video";if(iPos.length&&(emoI||bare==="image"||nounVerb))return"image";if(emoV&&!iPos.length)return"video";if(emoI&&!vPos.length)return"image"}
-    if(!make&&!howto&&((vPos.length&&iNeg&&!iPos.length)||(vNeg&&!vPos.length&&iPos.length&&!iNeg&&false)))return vPos.length?"video":null;
-    if(!make&&!howto&&vNeg&&iPos.length&&!vPos.length)return"image";
-    /* explicit nouns + a make-verb */
-    if(vPos.length&&make&&!(iPos.length&&!vNeg&&false))return"video";
-    if(iPos.length&&make&&!vPos.length)return"image";
-    if(iPos.length&&make&&vPos.length)return"video";
-    /* implicit video: strong film language in a descriptive request */
-    if(!vNeg&&!iPos.length&&vc>=3)return"video";
-    if(!vNeg&&(vc>=2||(vc>=1&&make&&t.length>50))&&!iPos.length&&(make||t.length>140))return"video";
-    /* implicit image: draw/paint verbs or strong visual-prompt cues */
-    if(!iNeg&&/(?<![\p{L}])(نقاشی کن|بکش|بکشی|draw|paint|sketch|illustrate|تصویرسازی کن|imagine|تصور کن)(?![\p{L}])/iu.test(t)&&t.length>8&&!vPos.length)return"image";
-    if(!iNeg&&ic>=2&&!vPos.length&&!hasQ&&t.length<700)return"image";
-    if(!iNeg&&ic>=1&&make&&!vPos.length&&!vc&&t.length<500)return"image";
-    return null}
-   return{detect,norm};
-  })();
+ const norm=s=>String(s||"").replace(/ي/g,"ی").replace(/ك/g,"ک").replace(/[‌‏]/g," ").replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).toLowerCase();
+
+ /* ---- typo / spelling / transliteration / multi-language tolerance: map every word to a canonical noun or verb ---- */
+ const LEX={video:"ویدیو ویدئو ویديو فيديو وديو ویدو ودیو ویدیوو ویدیوی کلیپ کلیپی ریلز ریل انیمیشن انیمشن موشن تیزر فیلم فلیم فیلمی فلیمی video vidio vidoe vedio viedo vidéo vídeo videoo videos clip clips reel reels animation animations animated animate movie film flim teaser trailer footage klip filim vidyo animeyshen animashen",
+  image:"عکس عکز اکس عکسی تصویر تصاویر تسویر تصویری پوستر پستر والپیپر ولپیپر لوگو لگو نقاشی پرتره پورتره آواتار بنر کاور ایلاستریشن تصویرسازی صوره صورة صور image images imag imge img imgs imagee pic pics picture pictures pitcure pcture photo photos phto foto fotos fotografia photograph poster wallpaper logo portrait avatar banner cover illustration artwork painting sketch drawing thumbnail imagen bild resim görsel fotoğraf aks tasvir",
+  make:"بساز بسازی بسازید بسازین بسازم بسازش بسازبرام درستکن ایجاد تولید خلق طراحی بکش بکشی ساخت بزن بدی بده make create generate gen produce render build draw paint craft compose design mak creat genrate gnerate generat rendr besaz besazi crea genera génère genere générer créer erstelle yap olustur اصنع ارسم أنشئ"};
+ const MAP={},FIRST={};Object.keys(LEX).forEach(k=>LEX[k].split(" ").forEach(w=>{const n=norm(w);MAP[n]=k;(FIRST[n[0]]=FIRST[n[0]]||[]).push(n)}));
+ const CAN={video:"ویدیو",image:"عکس",make:"بساز"},STOP=new Set("coder coders trainer trainers photographer photographers roster manner banker bunker built point points feels slips files filed filing pick pink pickup piece price brief cove cover covers over mark made mad maker draft drawn crew raw row clipper film's flips films".split(" ")),KEEP=new Set(["cover","films"]);
+ const PSUF=/(?:هایی|های|ها|ایی|ای|ی|و|رو|را|ش|م|ت|مون|تون|شون|ه|ا)$/;
+ function ed(a,b){const m=a.length,n=b.length;if(Math.abs(m-n)>2)return 9;const d=[];for(let i=0;i<=m;i++){d[i]=[i];}for(let j=0;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++){d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1)}return d[m][n]}
+ function isTr(a,b){let d=[];for(let i=0;i<a.length;i++)if(a[i]!==b[i])d.push(i);return d.length===2&&d[1]===d[0]+1&&a[d[0]]===b[d[1]]&&a[d[1]]===b[d[0]]}
+ function canon(t){return t.replace(/[\p{L}\p{N}_]+/gu,w=>{let x=w.replace(/(.)\1{2,}/gu,"$1");if(x.length<3)return w;const cands=[x];if(PSUF.test(x))cands.push(x.replace(PSUF,""));if(/s$/.test(x))cands.push(x.slice(0,-1));
+   for(const c of cands){if(MAP[c])return CAN[MAP[c]]}
+   if(STOP.has(x))return w;
+   for(const c of cands){if(c.length<5||!/^[a-zA-Z؀-ۿÀ-ɏ]+$/u.test(c))continue;const pool=FIRST[c[0]]||[],lim=c.length>=8?2:1;for(const L of pool){if(L.length<4||MAP[L]==="make")continue;if(c.length===L.length&&!isTr(c,L))continue;if(ed(c,L)<=lim)return CAN[MAP[L]]}}
+   return w})}
+ const SUF="(?:ها|های|ی|ای|ا|و|رو|را|ش|م|مو|تو|ت|مون)?";
+ const VN="ویدیو|ویدئو|کلیپ|ریلز|ریل|انیمیشن|موشن|تیزر|فیلم|سینمایی|video|videos|clip|reel|animation|animated|short film|movie|teaser|trailer|footage";
+ const IN="عکس|تصویر|پوستر|والپیپر|لوگو|نقاشی|پرتره|آواتار|بنر|کاور|ایلاستریشن|تصویرسازی|طرح|image|images|picture|pictures|photo|photos|photograph|pic|pics|poster|wallpaper|logo|portrait|avatar|banner|cover|illustration|artwork|painting|sketch|drawing";
+ const mk=l=>new RegExp("(?<![\\p{L}\\p{N}])(?:"+l+")"+SUF+"(?![\\p{L}\\p{N}])","giu");
+ const VID=mk(VN),IMG=mk(IN);
+ const MAKE=/(?<![\p{L}])(بساز|بسازی|بسازید|درست کن|درست کنی|تولید کن|تولید کنی|خلق کن|طراحی کن|طراحی کنی|بکش|بکشی|نقاشی کن|رندر کن|بده|بدی|بزن|دربیار|آماده کن|create|make|generate|produce|render|draw|paint|design|animate|imagine|illustrate|sketch|craft|build|compose|show me|give me|i want|i need|می ?خوام|میخوام|می ?خواهم|نیاز دارم|لازم دارم)(?![\p{L}])/iu;
+ const HOWTO=/(?<![\p{L}])(چطور|چگونه|چه ?جوری|چجوری|آموزش|یاد بگیر|اصول|الگوریتم|how (do|can|to|does|would)|tutorial|learn|explain|what is|what's|چیه|چیست|یعنی چی|تفاوت|فرق|difference|بهترین (اپ|برنامه|سایت|نرم)|best (app|tool|software|site)|code|کد|html|css|svg|python|javascript|react|api|script|ocr|translate|ترجمه|خلاصه|summar|analy[sz]e|تحلیل|توصیف|describe|review|نقد|prompt for|پرامپت|tips?|ایده|نکته|نکات|لیست|list|ranking|news|خبر|قیمت|price|خرید|buy|download|دانلود|resize|crop|edit(?:ing|or)?|ویرایش|ادیت|compress|convert|تبدیل|فیلتر|filter|metadata|سایز|اندازه|format|فرمت|فایل|file|upload|آپلود|vs|versus)(?![\p{L}])/iu;
+ const APPMOD=/(اپ|اپلیکیشن|برنامه|سایت|وب ?سایت|app|website|software|player|editor|ادیتور|پلیر|گالری|gallery|downloader|دانلودر|plugin|افزونه|پلتفرم|platform|bot|ربات)\s+(?:[\p{L}\p{N}]+\s+){0,2}$/iu;
+ const NEGB=/(نمی ?خوا[مه]|نمی ?خواهم|نیازی ?به|لازم ?ندارم|احتیاج ?ندارم|بدون|به ?جای|بجای|فقط نه|نه|don'?t (?:want|need|make)|do not (?:want|need|make)|no|not|without|instead of|rather than|never|skip|avoid|isn'?t|aren'?t)[\s:()\-]*(?:a|an|any|the|یه|یک|هیچ)?\s*$/iu;
+ const NEGA=/^[\s,،.:;()\-]*(?:نمی ?خوا[مه]|نمی ?خواد|نمیخواد|لازم نیست|نمیخوام|نخواه|نساز|نسازی|نکش|نکن|not needed|isn'?t needed|is not needed|no thanks|not wanted|please no|is not required|not required)/iu;
+ const find=(re,t)=>{const out=[];re.lastIndex=0;let m;while((m=re.exec(t))){const b=t.slice(Math.max(0,m.index-26),m.index),a=t.slice(m.index+m[0].length,m.index+m[0].length+26);const neg=NEGB.test(b)||NEGA.test(a)||/^[^.!؟?\n]{0,14}(?:نساز|نسازی|نکش|نکن|don'?t make)/iu.test(a);const app=APPMOD.test(t.slice(Math.max(0,m.index-30),m.index))||/^\s*(?:game|games|player|editor|app|call|chat|site|platform|tutorial|gallery|bot|بازی|اپ|برنامه|سایت|ادیتور|پلیر)(?![\p{L}])/iu.test(t.slice(m.index+m[0].length,m.index+m[0].length+14));out.push({i:m.index,neg,app})}return out};
+ const VCUE=[/(?<![\p{L}])(انیمیت|animate|زنده کن|حرکت بده|تایم ?لپس|time-?lapse|slow[- ]?motion|اسلو ?موشن|drone shot|aerial shot|tracking shot|dolly|pan(ning)?\b|نمای هوایی|نمای نزدیک|close-?up|crane shot|follow shot|orbit shot|سکانس|صحنه|scene \d|shot \d|scene:|شات|دوربین (?:حرکت|می ?ره|میره|دنبال|می ?چرخه)|camera (?:moves|follows|pans|orbits|tracks|rises|pulls))(?![\p{L}])/giu,/(\d+)\s*(?:ثانیه|دقیقه|second|sec|seconds|minute|minutes|min)\b/giu,/(?<![\p{L}])(cinematic|سینمایی|storyboard|استوری ?بورد|closing line|opening scene|fade (?:in|out))(?![\p{L}])/giu];
+ const ICUE=[/(?<![\p{L}])(photo-?realistic|hyper-?realistic|ultra[- ]?detailed|8k|4k|octane|unreal engine|studio lighting|bokeh|بوکه|فتورئال|تمام ?رئال|--ar \d|--v \d|concept art|digital art|oil painting|watercolor|آبرنگ|رنگ ?روغن|flat lay|macro shot|35mm|85mm|f\/\d)(?![\p{L}])/giu];
+ const cnt=(res,t)=>res.reduce((n,r)=>{r.lastIndex=0;return n+(t.match(r)||[]).length},0);
+ function detect(raw,o){o=o||{};const t=canon(norm(raw)).trim();if(!t||t.length>6000)return null;if(/^\/video\b/.test(t))return"video";if(/^\/imagine\b/.test(t))return"image";
+  const vs=find(VID,t),is=find(IMG,t),vPos=vs.filter(x=>!x.neg&&!x.app),iPos=is.filter(x=>!x.neg&&!x.app),vNeg=vs.some(x=>x.neg),iNeg=is.some(x=>x.neg),howto=HOWTO.test(t),make=MAKE.test(t),short=t.length<46;
+  const hasQ=/[?؟]\s*$/.test(t),vc=cnt(VCUE,t),ic=cnt(ICUE,t);
+  const CODET=["html","javascript","css","canvas","localstorage","requestanimationframe","single-file","one-file","single file","one file","self-contained","alert()","function","<script","python","react","json","api","dom","pointer events","webaudio","typescript","node.js","sql","flask","framework","library","libraries","front-end","frontend","backend","game loop","sprite","collision","keyboard controls","touch controls","mobile-first","responsive","state object","update()","render()","localStorage","mobile game","web game","arcade game","puzzle game","browser game","هسته بازی","بازی","اپلیکیشن","وب‌سایت","وبسایت","سایت","اپ ","کدنویسی","کد "].map(x=>x.toLowerCase());
+  const ct=new Set(CODET.filter(x=>t.indexOf(x)>=0)).size;
+  const DIRECT=/(?:make|create|generate|produce|render|build|بساز|درست کن)\s+(?:me\s+|for me\s+|برام\s+)?(?:a|an|the|یه|یک)?\s*(?:[\p{L}\p{N}\-]+\s+){0,4}(?:ویدیو|عکس)(?![\p{L}\p{N}\-]*\s*(?:game|player|editor|app|call|chat|site|platform|tutorial|gallery|bot|بازی|اپ|برنامه|سایت|ادیتور))/iu.test(t);
+  if(ct>=2&&!DIRECT&&!/^\/(video|imagine)/.test(t))return null; /* code / app-building asks stay in chat → app builder */
+  if(howto&&!(make&&t.length>80)&&!(vc>=3&&t.length>120))return null; /* questions/code/tutorials stay chat */
+  if(hasQ&&short&&/(می ?تونی|میتونی|can you|could you|are you able|قابلیت|امکان)/.test(t))return null; /* capability questions */
+  const kn=/^(?:[\s"'(\[]*(?:please|pls|لطفا|لطفاً|یه|یک|a|an|some|the|برام|برایم|for me)\s+)*/;
+  const nounVerb=/(ویدیو|عکس)(?:\s+[^\s.!?؟]+){0,4}?\s+(?:کن|بکن|کنی|کنید|بکنید|بکنی)(?![\p{L}])/u.test(t);
+  const emoV=/[🎬🎥📹📽🎞]/u.test(raw),emoI=/[🖼📷📸🎨🖌]/u.test(raw);
+  const BAREX=/(?<![\p{L}])(recommend(?:ation|ations)?|suggest(?:ion|ions)?|توصیه|پیشنهاد|معرفی|درباره|about|story|داستان|بهترین|best|top|review|رتبه)(?![\p{L}])/iu;
+  const bare=!hasQ&&t.length<=220&&!howto&&!BAREX.test(t)&&(()=>{const r=t.replace(kn,"");return /^ویدیو(?![\p{L}])/u.test(r)?"video":/^عکس(?![\p{L}])/u.test(r)?"image":null})();
+  if(!make&&(nounVerb||emoV||emoI||bare)){if(vPos.length&&(emoV||bare==="video"||nounVerb&&!iPos.length))return"video";if(iPos.length&&(emoI||bare==="image"||nounVerb))return"image";if(emoV&&!iPos.length)return"video";if(emoI&&!vPos.length)return"image"}
+  if(!make&&!howto&&((vPos.length&&iNeg&&!iPos.length)||(vNeg&&!vPos.length&&iPos.length&&!iNeg&&false)))return vPos.length?"video":null;
+  if(!make&&!howto&&vNeg&&iPos.length&&!vPos.length)return"image";
+  /* explicit nouns + a make-verb */
+  if(vPos.length&&make&&!(iPos.length&&!vNeg&&false))return"video";
+  if(iPos.length&&make&&!vPos.length)return"image";
+  if(iPos.length&&make&&vPos.length)return"video";
+  /* implicit video: strong film language in a descriptive request */
+  if(!vNeg&&!iPos.length&&vc>=3)return"video";
+  if(!vNeg&&(vc>=2||(vc>=1&&make&&t.length>50))&&!iPos.length&&(make||t.length>140))return"video";
+  /* implicit image: draw/paint verbs or strong visual-prompt cues */
+  if(!iNeg&&/(?<![\p{L}])(نقاشی کن|بکش|بکشی|draw|paint|sketch|illustrate|تصویرسازی کن|imagine|تصور کن)(?![\p{L}])/iu.test(t)&&t.length>8&&!vPos.length)return"image";
+  if(!iNeg&&ic>=2&&!vPos.length&&!hasQ&&t.length<700)return"image";
+  if(!iNeg&&ic>=1&&make&&!vPos.length&&!vc&&t.length<500)return"image";
+  return null}
+ return{detect,norm};
+})();
   
   const _imgNoun=/(عکس|تصویر|تصاویر|والپیپر|پوستر|لوگو|نقاشی|پرتره|image|picture|photo|photograph|wallpaper|poster|logo|portrait|artwork|illustration)/i,_imgVerb=/(بساز|بسازی|بکش|بکشی|درست کن|خلق|تولید|طراحی|بده|بسازید|generate|create|make|draw|render|design|produce|imagine)/i,_imgNot=/(کد|code|html|css|svg|python|javascript|سایت|website|اپ|app\b|بازی|game|photoshop|canva|figma|آموزش|tutorial|how to|چطور|چگونه|ocr|تحلیل|analy[sz]e|describe|توصیف)/i;
   const _vidNoun=/(ویدیو|ویدئو|کلیپ|ریلز|انیمیشن|\bvideo\b|\bclip\b|\breel\b|animation)/i,_vidVerb=/(بساز|بسازی|درست کن|تولید|خلق|بده|create|make|generate|produce|render|design)/i;
