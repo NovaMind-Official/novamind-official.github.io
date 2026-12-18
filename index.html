@@ -2656,7 +2656,7 @@ let curId=localStorage.getItem("phraortes_id");
 let activeModel=localStorage.getItem("phraortes_model")||"2.4"; // DEFAULT = 2.4 (fix #5)
 const MODEL_NAMES={"2.4":"Prime 2.4","2.5":"Intellect 2.5","2.6":"Apex 2.6","2.7":"Sovereign 2.7"};
 const MODEL_COLORS={"2.4":"#8888BB","2.5":"#bf5af2","2.6":"#00ff88","2.7":"#E8C468"};
-let activePlan=localStorage.getItem("phraortes_plan")||"free";
+let activePlan="ultimate"; /* 2026-12-18: every feature is open to everyone — all users run as the top tier */try{localStorage.setItem("phraortes_plan","ultimate")}catch(e){}
 let trialCount=parseInt(localStorage.getItem("phraortes_trial")||"0");
 let proSlotsUsed=parseInt(localStorage.getItem("phraortes_slots")||"0");
 // billing array moved to payment.js
@@ -4254,7 +4254,7 @@ function triggerGlitch(){document.body.classList.add("glitch-active");setTimeout
 // ==== Radar chart: core comparison ====
 function updateAcPlanBadge(){
   const badge=document.getElementById("ac-plan-badge");
-  const names={free:"Free Tier",starter:"Plus",pro:"Pro",ultimate:"Max"};
+  const names={free:"Free Tier",starter:"Plus",pro:"Pro",ultimate:"Max · Free for all"};
   if(badge){badge.textContent=names[activePlan]||"Free Tier";badge.className="plan-badge "+activePlan}
   const hero=document.getElementById("ac-hero-plan-badge");
   if(hero){hero.textContent=names[activePlan]||"Free Tier";hero.className="ac-hero-plan-badge "+(activePlan!=="free"?"tier-"+activePlan:"")}
@@ -5092,16 +5092,24 @@ async function fetchAI(messages,useVision,isCodeQuery,opts){
   if(activeModel==="2.5"&&activePlan==="free")throw new Error("Intellect 2.5 requires the Plus plan or above.");
   if(activeModel==="2.6"&&activePlan!=="pro"&&activePlan!=="ultimate")throw new Error("Apex 2.6 requires the Pro plan or above.");
   if(activeModel==="2.7"&&activePlan!=="ultimate")throw new Error("Sovereign 2.7 requires the Max plan.");
-  // Model routing — OpenRouter FREE models (":free"), checked 2026-11-07 against OpenRouter's live free list (all support tool calling).
+  // Model routing — OpenRouter FREE models (":free"), refreshed 2026-12-18 from the December free list (all support tool calling).
   // Each core has a priority chain: if the first model is busy, rate-limited or fails, the loop below silently moves to the next one.
   // The last entry of every chain is OpenRouter's own free router, so a turn never dies because one model is down.
   const FREE_ANY="openrouter/free";
+  // ALL free models, ordered strongest → weakest (OpenRouter December 2026 free list; quality index + size). Every core walks this
+  // ladder from its own rung downward — Sovereign starts at the very top, Apex a little lower, Intellect lower, Prime is the light/fast core —
+  // and the rungs it skipped are appended as a last resort, so a turn only dies if every free model is down.
+  const FREE_RANK=["z-ai/glm-5.3:free","nvidia/nemotron-3-ultra-550b-a55b:free","meta/muse-ember-1.1:free","nvidia/nemotron-3.5-super-vl:free","particle-ai/particle-1:free","google/gemma-4-31b-it:free","recursive/flint-v1.1:free","google/gemma-4-26b-a4b-it:free","cohere/north-mini-code:free","nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free","nvidia/nemotron-3.5-lightning:free","liquid/lfm-3-1.7b:free"];
+  const FREE_CODE=["z-ai/glm-5.3:free","recursive/flint-v1.1:free","nvidia/nemotron-3-ultra-550b-a55b:free","particle-ai/particle-1:free","cohere/north-mini-code:free","meta/muse-ember-1.1:free","nvidia/nemotron-3.5-super-vl:free"];
+  const FREE_VISION=["meta/muse-ember-1.1:free","nvidia/nemotron-3.5-super-vl:free","particle-ai/particle-1:free","google/gemma-4-31b-it:free","google/gemma-4-26b-a4b-it:free","nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"];
+  const ladder=n=>FREE_RANK.slice(n).concat(FREE_RANK.slice(0,n));
   let orCandidates;
-  if(useVision){orCandidates=["nvidia/nemotron-3.5-super-vl:free","google/gemma-4-31b-it:free","dots-studio/dots-3-note-preview:free","nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",FREE_ANY]}
-  else if(activeModel==="2.7"){orCandidates=["nvidia/nemotron-3-ultra-550b-a55b:free","baidu/ernie-5.5-flash-preview:free","nvidia/nemotron-3.5-super-vl:free","particle-ai/particle-1:free","google/gemma-4-31b-it:free","xingchen-agi/xing4.0-29b-a4b:free",FREE_ANY]}
-  else if(isCodeQuery||activeModel==="2.6"){orCandidates=["recursive/flint-v1.0:free","particle-ai/particle-1:free","nvidia/nemotron-3-ultra-550b-a55b:free","baidu/ernie-5.5-flash-preview:free","google/gemma-4-26b-a4b-it:free","cohere/north-mini-code:free","nvidia/nemotron-3.5-super-vl:free","nvidia/nemotron-3-ultra-550b-a55b:free",FREE_ANY]}
-  else if(activeModel==="2.5"){orCandidates=["nvidia/nemotron-3.5-super-vl:free","baidu/ernie-5.5-flash-preview:free","nvidia/nemotron-3.5-lightning:free","google/gemma-4-31b-it:free","nvidia/nemotron-3-ultra-550b-a55b:free","dots-studio/dots-3-note-preview:free",FREE_ANY]}
-  else{orCandidates=["nvidia/nemotron-3.5-lightning:free","google/gemma-4-26b-a4b-it:free","inclusionai/ling-3.2-flash:free","xingchen-agi/xing4.0-29b-a4b:free","recursive/flint-v1.0:free",FREE_ANY]}
+  if(useVision){orCandidates=[...FREE_VISION,FREE_ANY]}
+  else if(isCodeQuery){orCandidates=[...FREE_CODE,...ladder(activeModel==="2.7"?0:activeModel==="2.6"?2:4),FREE_ANY]}
+  else if(activeModel==="2.7"){orCandidates=[...ladder(0),FREE_ANY]}
+  else if(activeModel==="2.6"){orCandidates=[...ladder(2),FREE_ANY]}
+  else if(activeModel==="2.5"){orCandidates=[...ladder(4),FREE_ANY]}
+  else{orCandidates=[...ladder(7),FREE_ANY]}
   orCandidates=[...new Set(orCandidates)];
   // Tools only make sense for real chat turns (not vision, not utility calls like title/summary generation).
   // Capped at 8 round-trips — enough for a real multi-step task (search → read a page → save a file →
@@ -5231,7 +5239,7 @@ async function fetchAI(messages,useVision,isCodeQuery,opts){
 // ═══ IMAGE GEN ═══
 async function animImgLoader(aiId,chat,dispHtml,txt,msgIndex){
   const el=document.getElementById(aiId);if(!el)return;
-  const steps=["Mapping prompt tokens...","Querying Pollinations grid...","Applying high-res filters...","Complete."];
+  const steps=["Reading your prompt...","Rendering the image...","Finishing details...","Complete."];
   const pcts=[25,60,90,100];
   el.innerHTML=`<div style="background:rgba(255,255,255,0.02);padding:14px;border-radius:13px;border:1px solid rgba(255,255,255,0.05);max-width:290px"><div id="slt-${aiId}" style="font-size:12px;font-weight:600;margin-bottom:7px">${steps[0]}</div><div style="height:3px;background:rgba(255,255,255,0.04);border-radius:2px;overflow:hidden"><div id="slb-${aiId}" style="width:0%;background:var(--p);height:100%;transition:0.4s"></div></div><div style="display:flex;justify-content:space-between;font-size:10px;color:#555;margin-top:5px"><span>Generating...</span><span id="slp-${aiId}">0%</span></div></div>`;
   if(!isScrolling)scrollToBottom();
@@ -5239,7 +5247,7 @@ async function animImgLoader(aiId,chat,dispHtml,txt,msgIndex){
   const prompt=txt.replace(/^\/imagine/i,"").replace(/(عکس|تصویر|image|pic|بساز|generate|create)/gi,"").trim()||"futuristic neon cyberpunk landscape";
   const seed=Math.floor(Math.random()*99999);
   // Use pollinations with proper params - fix loading
-  const imgUrl=`https://image.pollinations.ai/prompt/${safeEnc(prompt)}?width=1024&height=1024&nologo=true&seed=${seed}&model=flux`;
+  let imgUrl=`https://image.pollinations.ai/prompt/${safeEnc(prompt)}?width=1024&height=1024&nologo=true&seed=${seed}&model=flux`;
   const cid="imgc-"+Date.now();
   const _imgCaption=PHR_esc(prompt);
   const placeholder=`<div><div style="width:280px;height:280px;border-radius:18px;overflow:hidden;border:1px solid var(--brd);background:rgba(0,0,0,0.25);position:relative" id="${cid}"><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px"><div class="dynamic-loader"><div class="dot-matrix" style="justify-content:center"><span></span><span></span><span></span></div></div><span style="font-size:11px;color:#444">Loading render...</span></div></div><span style="color:#555;font-size:11px;font-family:monospace;margin-top:6px;display:block">✨ ${_imgCaption}</span></div>`;
@@ -5254,9 +5262,18 @@ async function animImgLoader(aiId,chat,dispHtml,txt,msgIndex){
     const img=new Image();img.crossOrigin="anonymous";
     img.onload=()=>{const cont=document.getElementById(cid);if(cont){img.style.cssText="width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 0.6s ease";cont.innerHTML="";cont.appendChild(img);cont.style.cursor="pointer";cont.onclick=()=>openLightbox(imgUrl);setTimeout(()=>{img.style.opacity="1"},50);haptic("success");trackFile("image",prompt.substring(0,30)+".png","",imgUrl)}};
     img.onerror=()=>{if(attempt<3){setTimeout(()=>tryLoad(attempt+1),2000)}else{const cont=document.getElementById(cid);if(cont)cont.innerHTML=`<div style="color:#ff453a;font-size:11px;padding:20px;text-align:center">Render failed. Try: /imagine [your prompt]</div>`}};
-    img.src=imgUrl+"&t="+Date.now(); // cache bust
+    img.src=/^data:/.test(imgUrl)?imgUrl:imgUrl+"&t="+Date.now(); // cache bust
   }
-  setTimeout(()=>tryLoad(1),500);
+  /* 1st choice: the Cloudflare Worker image model (no watermark, stored in the chat); fallback: Pollinations */
+  async function workerImage(){
+    const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),50000);
+    try{
+      const r=await fetch(WORKER_BASE_URL+"/api/img",{method:"POST",headers:{"Content-Type":"application/json",...licenseAuthHeader()},body:JSON.stringify({prompt,width:1024,height:1024,seed,quality:"standard",engine:"auto"}),signal:ctl.signal});
+      if(!r.ok)throw new Error("HTTP "+r.status);const b=await r.blob();if(!b.size||b.type.indexOf("image")!==0)throw new Error("bad image");
+      return await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(b)});
+    }finally{clearTimeout(tm)}
+  }
+  setTimeout(async()=>{try{const w=await workerImage();if(w){imgUrl=w;const l=chat.msgs[chat.msgs.length-1];if(l){l.imgUrl=w;save()}}}catch(e){}tryLoad(1)},500);
 }
 
 function imageMsgHTML(url,raw){
