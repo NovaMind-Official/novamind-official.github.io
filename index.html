@@ -101,6 +101,8 @@ if(!window.DOMPurify){window.DOMPurify={sanitize:function(h){return String(h).re
 <script src="city3d.js" defer></script>
 <script src="objx3d.js" defer></script>
 <script src="dicelab.js" defer></script>
+<script src="lens.js" defer></script>
+<script src="simlab.js" defer></script>
 <script src="ui2.js" defer></script>
 <script src="exportfile.js" defer></script>
 <script src="toolsmenu.js" defer></script>
@@ -2442,6 +2444,14 @@ body.light-theme #mm-scrim{background:rgba(60,45,10,.14)}
       <div class="tool-tile" style="--tile-color:#8f86ff" onclick="closeAllDropMenus();fillAndFocus('I rolled a die under a cup. Here is the video: which number landed?')">
         <i class="tt-ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="15" r="1"/><circle cx="12" cy="12" r="1"/></svg></i>
         <span class="tt-n">Dice lab</span><small class="tt-s">Which face lands?</small>
+      </div>
+      <div class="tool-tile" style="--tile-color:#8f86ff" onclick="openLens()">
+        <i class="tt-ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></i>
+        <span class="tt-n">Lens</span><small class="tt-s">Point, snap, understand</small>
+      </div>
+      <div class="tool-tile" style="--tile-color:#8f86ff" onclick="closeAllDropMenus();fillAndFocus('Simulate a damped driven pendulum with sliders for damping and driving force')">
+        <i class="tt-ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17c3-10 6 6 9-4s6 6 9-8"/><path d="M3 21h18"/></svg></i>
+        <span class="tt-n">Sim lab</span><small class="tt-s">Any system from equations</small>
       </div>
     </div>
 
