@@ -120,10 +120,290 @@ function half(q, m) {
 function rayBox(o, d, c, h) {
   let t0 = 0, t1 = 1e9; for (let k = 0; k < 3; k++) { const a = c[k] - h[k] - o[k], b = c[k] + h[k] - o[k]; if (Math.abs(d[k]) < 1e-8) { if (a > 0 || b < 0) return -1; continue } let u = a / d[k], w = b / d[k]; if (u > w) { const t = u; u = w; w = t } t0 = Math.max(t0, u); t1 = Math.min(t1, w); if (t0 > t1) return -1 } return t0
 }
+/* ── hand-authored reference models: used whenever the object matches, so the result is always a real, detailed product ── */
+const LIB = [
+ { re: /(\bdrill|دریل|دریلی|trill)/i, text: `title: Cordless drill / driver
+part: Motor housing – left half | rbox | -17.5 140 -24 | 35 72 170 12 | #26292e | plastic | Left half of the clamshell that holds the motor and gearbox | outer
+part: Motor housing – right half | rbox | 17.5 140 -24 | 35 72 170 12 | #2b2f35 | plastic | Right half of the clamshell; the two halves are screwed together | outer
+part: Handle – left half | rbox | -13 72 -36 | 26 104 52 10 | #26292e | plastic | Left half of the pistol grip | outer | 6 0 0
+part: Handle – right half | rbox | 13 72 -36 | 26 104 52 10 | #2b2f35 | plastic | Right half of the pistol grip | outer | 6 0 0
+part: Rubber overmold grip | rbox | 0 66 -40 | 58 70 58 14 | #15171a | rubber | Soft rubber grip for comfort and vibration damping | outer | 6 0 0
+part: Battery pack shell | rbox | 0 22 -40 | 68 46 100 9 | #1f2226 | plastic | Slide-in battery pack casing | outer
+part: Battery latch left | rbox | -37 30 -4 | 7 14 22 3 | #e0a100 | plastic | Spring latch that locks the pack to the tool | outer
+part: Battery latch right | rbox | 37 30 -4 | 7 14 22 3 | #e0a100 | plastic | Press both latches to release the battery | outer
+part: Torque clutch collar | gear | 0 140 62 | 64 11 36 | #34383f | plastic | Knurled ring: turn it to choose the torque setting | outer | 90 0 0
+part: Nose cone | lathe | 0 140 76 | 58 20 | #2b2f35 | plastic | Front cap that covers the gearbox | outer | 90 0 0 |  | 0:0, 0.92:0, 1:0.1, 1:0.7, 0.86:1, 0:1
+part: Trigger | rbox | 0 104 -6 | 15 36 15 4 | #e0a100 | plastic | Variable-speed trigger: the harder you press, the faster it spins | inner | 8 0 0
+part: Trigger return spring | spring | 0 104 -22 | 8 16 6 1.4 | #cfd3d8 | steel | Pushes the trigger back out when released | inner | 90 0 0
+part: Forward / reverse slider | rbox | 0 108 10 | 36 7 14 2 | #0f1114 | plastic | Slides left or right to reverse the motor direction | inner
+part: Speed switch contact | box | 0 98 -26 | 16 22 12 | #3a3d44 | plastic | Switch body with a moving contact that feeds the controller | inner
+part: Speed controller PCB | box | 0 76 -34 | 3 56 34 | #1f6a3a | pcb | Circuit board that turns trigger travel into motor power | inner | 6 0 0
+part: Microcontroller chip | box | 2.5 86 -34 | 2 11 11 | #101114 | plastic | Reads the trigger and controls the power transistors | inner | 6 0 0
+part: Power MOSFET | box | 2.5 68 -30 | 3 16 9 | #17181c | plastic | Switches battery current to the motor very fast (PWM) | inner | 6 0 0
+part: Capacitor | cyl | 4.5 78 -40 | 8 14 | #1a2a4a | aluminum | Smooths the current so the electronics stay stable | inner
+part: Status LED | sphere | 3.2 94 -24 | 4 4 4 | #7dffb0 | led | Lights when the tool is powered | inner
+part: Motor stator | cylz | 0 140 -42 | 50 60 | #7d838c | steel | Laminated steel ring that carries the magnets | core
+part: Stator magnet left | rbox | -21 140 -42 | 6 22 52 2 | #4a4d55 | steel | Permanent magnet that creates the field | core
+part: Stator magnet right | rbox | 21 140 -42 | 6 22 52 2 | #4a4d55 | steel | Permanent magnet on the opposite side | core
+part: Rotor copper windings | cylz | 0 140 -42 | 32 54 | #b87333 | copper | Copper wire coils that become electromagnets and spin | core |  | 3000
+part: Rotor shaft | cylz | 0 140 -18 | 8 150 | #cfd3d8 | chrome | Steel shaft that carries the motor's turning force forward | core |  | 3000
+part: Commutator | cylz | 0 140 -76 | 18 14 | #c98a4b | copper | Copper segments that flip current direction every half turn | core |  | 3000
+part: Brush left | rbox | -13 140 -76 | 8 8 14 1.5 | #202226 | plastic | Carbon brush pressing on the commutator | core
+part: Brush right | rbox | 13 140 -76 | 8 8 14 1.5 | #202226 | plastic | Second carbon brush that completes the circuit | core
+part: Brush spring left | spring | -17 140 -76 | 5 10 4 1 | #cfd3d8 | steel | Keeps the left brush in contact | core | 0 0 90
+part: Brush spring right | spring | 17 140 -76 | 5 10 4 1 | #cfd3d8 | steel | Keeps the right brush in contact | core | 0 0 90
+part: Cooling fan | fan | 0 140 -62 | 44 5 9 | #2f3b4a | plastic | Pulls air through the motor to carry heat away | inner | 90 0 0 | 3000
+part: Rear ball bearing | torus | 0 140 -90 | 22 8 | #b8bcc4 | steel | Supports the rear of the shaft with low friction | inner | 90 0 0
+part: Front ball bearing | torus | 0 140 6 | 22 8 | #b8bcc4 | steel | Supports the shaft in front of the motor | inner | 90 0 0
+part: Gearbox housing | cylz | 0 140 34 | 56 48 | #5b6068 | aluminum | Metal case holding both planetary gear stages | outer
+part: Stage 1 sun gear | gear | 0 140 20 | 14 9 10 | #d8dbe0 | steel | Small gear on the motor shaft that drives the planets | inner | 90 0 0 | 3000
+part: Stage 1 planet gear 1 | gear | 0.0 156.0 20 | 19 8 12 | #c9ccd1 | steel | Planet gear that rolls around the sun and slows the speed | inner | 90 0 0 | -1400
+part: Stage 1 planet gear 2 | gear | -13.9 132.0 20 | 19 8 12 | #c9ccd1 | steel | Planet gear that rolls around the sun and slows the speed | inner | 90 0 0 | -1400
+part: Stage 1 planet gear 3 | gear | 13.9 132.0 20 | 19 8 12 | #c9ccd1 | steel | Planet gear that rolls around the sun and slows the speed | inner | 90 0 0 | -1400
+part: Stage 1 carrier plate | cylz | 0 140 27 | 46 3 | #8a8f98 | steel | Plate that carries the planet gears and passes torque on | inner
+part: Stage 2 sun gear | gear | 0 140 34 | 12 9 9 | #d8dbe0 | steel | Second sun gear, driven by stage 1 | inner | 90 0 0 | 300
+part: Stage 2 planet gear 1 | gear | 12.1 147.0 34 | 16 8 10 | #c9ccd1 | steel | Second reduction: more torque, less speed | inner | 90 0 0 | -110
+part: Stage 2 planet gear 2 | gear | -12.1 147.0 34 | 16 8 10 | #c9ccd1 | steel | Second reduction: more torque, less speed | inner | 90 0 0 | -110
+part: Stage 2 planet gear 3 | gear | -0.0 126.0 34 | 16 8 10 | #c9ccd1 | steel | Second reduction: more torque, less speed | inner | 90 0 0 | -110
+part: Stage 2 carrier plate | cylz | 0 140 41 | 46 3 | #8a8f98 | steel | Output plate of the gearbox | inner
+part: Ring gear | torus | 0 140 27 | 50 6 | #9aa0a8 | steel | Toothed outer ring that the planets roll inside | inner | 90 0 0
+part: Output spindle | cylz | 0 140 58 | 11 40 | #cfd3d8 | chrome | Carries the slowed, stronger rotation to the chuck | inner |  | 110
+part: Clutch spring | spring | 0 140 55 | 34 14 5 3 | #9aa0a8 | steel | Sets how hard the clutch pushes: it limits the torque | inner | 90 0 0
+part: Keyless chuck sleeve | lathe | 0 140 98 | 50 54 | #3a3e45 | steel | Twist sleeve that opens and closes the three jaws | outer | 90 0 0 |  | 0:0, .88:0, 1:.05, 1:.12, .94:.14, 1:.18, 1:.26, .94:.28, 1:.32, 1:.42, .94:.44, 1:.48, 1:.7, .8:.78, .6:1, 0:1
+part: Chuck jaws | lathe | 0 140 108 | 22 38 | #b8bcc4 | steel | Three steel jaws that clamp the drill bit | inner | 90 0 0 |  | 0:0, .9:0, 1:.2, 1:.8, .5:1, 0:1
+part: Drill bit core | cylz | 0 140 142 | 5.4 76 | #c9ccd1 | steel | Steel body of the twist drill bit | inner |  | 110
+part: Drill bit flutes | spring | 0 140 142 | 9 74 11 2.4 | #dfe2e6 | steel | Spiral flutes that carry the chips out of the hole | inner | 90 0 0 | 110
+part: Drill bit tip | cone | 0 140 182 | 5.6 8 | #dfe2e6 | steel | Cutting point that bites into the material | inner | 90 0 0 | 110
+part: Li-ion 18650 cell 1 | cylx | 0 14 -66 | 17.6 62 | #2a6bc4 | metal | Rechargeable lithium-ion cell (3.6 V) | inner
+part: Li-ion 18650 cell 2 | cylx | 0 14 -48 | 17.6 62 | #2a6bc4 | metal | Rechargeable lithium-ion cell (3.6 V) | inner
+part: Li-ion 18650 cell 3 | cylx | 0 14 -30 | 17.6 62 | #2a6bc4 | metal | Rechargeable lithium-ion cell (3.6 V) | inner
+part: Li-ion 18650 cell 4 | cylx | 0 14 -12 | 17.6 62 | #2a6bc4 | metal | Rechargeable lithium-ion cell (3.6 V) | inner
+part: Li-ion 18650 cell 5 | cylx | 0 32 -66 | 17.6 62 | #2a6bc4 | metal | Rechargeable lithium-ion cell (3.6 V) | inner
+part: Li-ion 18650 cell 6 | cylx | 0 32 -48 | 17.6 62 | #2a6bc4 | metal | Rechargeable lithium-ion cell (3.6 V) | inner
+part: Li-ion 18650 cell 7 | cylx | 0 32 -30 | 17.6 62 | #2a6bc4 | metal | Rechargeable lithium-ion cell (3.6 V) | inner
+part: Li-ion 18650 cell 8 | cylx | 0 32 -12 | 17.6 62 | #2a6bc4 | metal | Rechargeable lithium-ion cell (3.6 V) | inner
+part: Nickel busbar | box | 0 23 -40 | 60 1.4 60 | #b9bcc2 | steel | Strip that wires the cells together | inner
+part: Battery management board | box | 0 5 -40 | 54 2.4 70 | #1f6a3a | pcb | Protects against overcharge, over-discharge and heat | inner
+part: Positive contact | box | -10 46 -40 | 7 6 14 | #d4af37 | gold | Gold-plated terminal that mates with the tool (+) | inner
+part: Negative contact | box | 10 46 -40 | 7 6 14 | #d4af37 | gold | Gold-plated terminal that mates with the tool (−) | inner
+part: Charge-level LED | sphere | 0 45 -80 | 4 4 4 | #7dffb0 | led | Shows the remaining charge | inner
+part: Battery wire + | pipe | 0 0 0 | 2.2 | #c4261d | plastic | Carries current from the battery to the controller | inner |  |  | -10 46 -40; -10 62 -38; -4 82 -34; -2 98 -30
+part: Battery wire − | pipe | 0 0 0 | 2.2 | #15171a | plastic | Return path back to the battery | inner |  |  | 10 46 -40; 10 62 -38; 5 80 -34; 3 98 -30
+part: Motor wire + | pipe | 0 0 0 | 2.2 | #c4261d | plastic | Switched power from the controller to the motor | inner |  |  | -2 98 -28; -6 116 -30; -12 130 -50; -13 140 -76
+part: Motor wire − | pipe | 0 0 0 | 2.2 | #15171a | plastic | Return wire from the motor | inner |  |  | 2 98 -28; 8 116 -32; 12 130 -52; 13 140 -76
+part: Housing screw 1 | screw | 28 165 -88 | 4 20 | #9aa0a6 | steel | Holds the two housing halves together | inner | 0 0 90
+part: Housing screw 2 | screw | 28 118 -88 | 4 20 | #9aa0a6 | steel | Holds the two housing halves together | inner | 0 0 90
+part: Housing screw 3 | screw | 28 165 36 | 4 20 | #9aa0a6 | steel | Holds the two housing halves together | inner | 0 0 90
+part: Housing screw 4 | screw | 28 118 36 | 4 20 | #9aa0a6 | steel | Holds the two housing halves together | inner | 0 0 90
+part: Housing screw 5 | screw | 28 90 -52 | 4 20 | #9aa0a6 | steel | Holds the two housing halves together | inner | 0 0 90
+part: Housing screw 6 | screw | 28 46 -52 | 4 20 | #9aa0a6 | steel | Holds the two housing halves together | inner | 0 0 90
+part: Belt hook | rbox | 36 92 -60 | 3 40 12 1.5 | #8a8f98 | steel | Hangs the tool on a belt or ladder | inner
+part: Work light lens | lens | 0 114 62 | 10 3 | #f4f0d0 | glass | Clear lens of the LED work light | inner | 90 0 0
+part: Work light LED | sphere | 0 114 58 | 6 6 6 | #fff6c0 | led | Lights the work area when you squeeze the trigger | inner` },
+ { re: /(wrist ?watch|mechanical watch|\bwatch\b|ساعت.?مچی|ساعت مکانیکی)/i, text: `title: Mechanical wristwatch
+part: Case middle | lathe | 0 6 0 | 42 10 | #b8bcc4 | steel | Stainless-steel case that holds everything | outer |  |  | 0:0, .92:0, 1:.08, 1:.92, .92:1, 0:1
+part: Case back | cyl | 0 -0.5 0 | 40 2 | #a9adb5 | steel | Screw-down back with a window to see the movement | outer
+part: Sapphire crystal | dome | 0 11.6 0 | 37 3 | #cfe8ff | glass | Scratch-proof glass over the dial | outer
+part: Bezel | torus | 0 11 0 | 41 3 | #c9ccd1 | steel | Polished ring that frames the crystal | outer
+part: Strap upper | rbox | 0 5 34 | 20 4 30 1.5 | #5a3a22 | fabric | Leather strap (12 o'clock side) | outer
+part: Strap lower | rbox | 0 5 -34 | 20 4 30 1.5 | #5a3a22 | fabric | Leather strap (6 o'clock side) | outer
+part: Buckle | rbox | 0 6.2 -47 | 22 2 4 1 | #c9ccd1 | steel | Steel pin buckle | outer
+part: Crown | cylx | 22.5 6 0 | 6 5 | #c9ccd1 | steel | Winds the spring and sets the time | inner
+part: Crown stem | cylx | 15 6 0 | 1.6 18 | #9aa0a8 | steel | Shaft linking the crown to the winding gears | inner
+part: Dial | cyl | 0 8.4 0 | 34 .8 | #f2efe6 | ceramic | Printed dial face | outer
+part: Hour marker 1 | box | 0.0 9 15.0 | 1.4 .6 4 | #222 | metal | Applied hour index | inner | 0 0 0
+part: Hour marker 2 | box | 7.5 9 12.99 | 1.4 .6 2.4 | #222 | metal | Applied hour index | inner | 0 30 0
+part: Hour marker 3 | box | 12.99 9 7.5 | 1.4 .6 2.4 | #222 | metal | Applied hour index | inner | 0 60 0
+part: Hour marker 4 | box | 15.0 9 0.0 | 1.4 .6 4 | #222 | metal | Applied hour index | inner | 0 90 0
+part: Hour marker 5 | box | 12.99 9 -7.5 | 1.4 .6 2.4 | #222 | metal | Applied hour index | inner | 0 120 0
+part: Hour marker 6 | box | 7.5 9 -12.99 | 1.4 .6 2.4 | #222 | metal | Applied hour index | inner | 0 150 0
+part: Hour marker 7 | box | 0.0 9 -15.0 | 1.4 .6 4 | #222 | metal | Applied hour index | inner | 0 180 0
+part: Hour marker 8 | box | -7.5 9 -12.99 | 1.4 .6 2.4 | #222 | metal | Applied hour index | inner | 0 210 0
+part: Hour marker 9 | box | -12.99 9 -7.5 | 1.4 .6 2.4 | #222 | metal | Applied hour index | inner | 0 240 0
+part: Hour marker 10 | box | -15.0 9 -0.0 | 1.4 .6 4 | #222 | metal | Applied hour index | inner | 0 270 0
+part: Hour marker 11 | box | -12.99 9 7.5 | 1.4 .6 2.4 | #222 | metal | Applied hour index | inner | 0 300 0
+part: Hour marker 12 | box | -7.5 9 12.99 | 1.4 .6 2.4 | #222 | metal | Applied hour index | inner | 0 330 0
+part: Hour hand | box | 0 10 0 | 1.8 .5 15 | #1a1a1a | steel | Shows the hour | inner |  | 1
+part: Minute hand | box | 0 10.7 0 | 1.3 .5 22 | #1a1a1a | steel | Shows the minutes | inner |  | 12
+part: Second hand | box | 0 11.3 0 | 0.5 .4 26 | #c4261d | steel | Sweeps once a minute | inner |  | 72
+part: Hand pivot cap | cyl | 0 11.7 0 | 2.6 1 | #d4af37 | gold | Holds the three hands on the arbor | inner
+part: Main plate | cyl | 0 3.2 0 | 31 1.6 | #c9a24c | brass | Brass plate that all gears mount on | core
+part: Mainspring barrel | cyl | -6 4.8 4 | 13 3 | #d4af37 | gold | Coiled spring: the watch's energy store | core |  | 2
+part: Mainspring | spring | -6 4.8 4 | 10 2.4 5 .5 | #9aa0a8 | steel | Flat spring that unwinds slowly | core |  | 2
+part: Centre wheel | gear | 0 5.4 0 | 11 1.2 36 | #d4af37 | gold | Turns once an hour; carries the minute hand | core |  | -12
+part: Third wheel | gear | 8 5.4 -3 | 8 1.2 30 | #d4af37 | gold | Transfers motion to the fourth wheel | core |  | 80
+part: Fourth wheel | gear | 6 5.4 -9 | 7 1.2 28 | #d4af37 | gold | Turns once a minute; carries the second hand | core |  | -250
+part: Escape wheel | gear | 1 5.4 -10 | 6 1.2 15 | #d4af37 | gold | Releases energy one tick at a time | core |  | 500
+part: Pallet fork | box | -3 5.4 -12 | 7 .8 1.4 | #c4261d | steel | Rocking lever that locks and releases the escape wheel | core |  | 150
+part: Balance wheel | torus | -7 5.8 -6 | 11 1.5 | #d4af37 | gold | Swings back and forth 4 times a second: the watch's heartbeat | core |  | 90
+part: Hairspring | spring | -7 5.8 -6 | 6 2 5 .3 | #7fa7d8 | steel | Fine spring that makes the balance oscillate | core |  | 90
+part: Ruby jewel 1 | sphere | 0 6.2 0 | 1.6 1.6 1.6 | #d0103a | ceramic | Synthetic ruby bearing: cuts friction | core
+part: Ruby jewel 2 | sphere | 8 6.2 -3 | 1.6 1.6 1.6 | #d0103a | ceramic | Synthetic ruby bearing: cuts friction | core
+part: Ruby jewel 3 | sphere | 6 6.2 -9 | 1.6 1.6 1.6 | #d0103a | ceramic | Synthetic ruby bearing: cuts friction | core
+part: Ruby jewel 4 | sphere | 1 6.2 -10 | 1.6 1.6 1.6 | #d0103a | ceramic | Synthetic ruby bearing: cuts friction | core
+part: Ruby jewel 5 | sphere | -7 6.2 -6 | 1.6 1.6 1.6 | #d0103a | ceramic | Synthetic ruby bearing: cuts friction | core
+part: Winding rotor | rbox | -5 7.2 2 | 24 1.2 12 5 | #d4af37 | gold | Weighted half-disc: wrist motion winds the spring | inner |  | 30
+part: Case-back screw 1 | screw | 12.37 -1.5 12.37 | 1.6 3 | #9aa0a6 | steel | Screw that seals the case back | outer | 180 0 0
+part: Case-back screw 2 | screw | 12.37 -1.5 -12.37 | 1.6 3 | #9aa0a6 | steel | Screw that seals the case back | outer | 180 0 0
+part: Case-back screw 3 | screw | -12.37 -1.5 -12.37 | 1.6 3 | #9aa0a6 | steel | Screw that seals the case back | outer | 180 0 0
+part: Case-back screw 4 | screw | -12.37 -1.5 12.37 | 1.6 3 | #9aa0a6 | steel | Screw that seals the case back | outer | 180 0 0` },
+ { re: /(camera|دوربین|dslr)/i, text: `title: DSLR camera
+part: Camera body | rbox | 0 50 0 | 142 92 62 9 | #222428 | plastic | Magnesium-alloy body shell | outer
+part: Rubber grip | rbox | -62 46 12 | 20 84 40 7 | #15171a | rubber | Textured rubber handgrip | outer
+part: Top plate | rbox | 0 98 -3 | 140 8 56 4 | #2b2d33 | plastic | Top cover that holds the dials | outer
+part: Viewfinder eyecup | rbox | 0 86 -37 | 36 26 8 3 | #15171a | rubber | Soft rubber eyepiece | outer
+part: Rear LCD screen | rbox | 0 48 -33 | 74 52 3 3 | #0b1b2e | screen | 3-inch rear display for review and menus | inner
+part: Shutter button | cyl | -50 104 6 | 12 5 | #c4261d | metal | Half-press to focus, full press to shoot | inner
+part: Mode dial | gear | 36 104 -10 | 24 7 24 | #3a3d44 | metal | Selects Auto, Av, Tv, Manual… | inner
+part: Hot shoe | rbox | 0 105 -30 | 24 3 20 1 | #9aa0a8 | steel | Mount for an external flash | inner
+part: Pop-up flash | rbox | 0 100 10 | 26 8 18 2 | #d8dbe0 | plastic | Built-in flash | inner
+part: Lens mount ring | torus | 0 50 34 | 62 5 | #b8bcc4 | steel | Bayonet mount that locks the lens | inner | 90 0 0
+part: Lens barrel | lathe | 0 50 62 | 72 60 | #1c1e22 | plastic | Lens body | outer | 90 0 0 |  | 0:0, .94:0, 1:.04, 1:.2, .92:.22, 1:.24, 1:.5, .9:.52, .9:.9, 1:.92, 1:1, 0:1
+part: Focus ring | gear | 0 50 74 | 76 14 60 | #2b2d33 | rubber | Ribbed ring for manual focus | outer | 90 0 0
+part: Front element | lens | 0 50 94 | 56 5 | #bcd7ff | glass | Large front glass element | inner | 90 0 0
+part: Lens element 2 | lens | 0 50 82 | 50 4 | #cfe3ff | glass | Glass element that corrects colour and distortion | inner | 90 0 0
+part: Lens element 3 | lens | 0 50 70 | 46 4 | #cfe3ff | glass | Glass element that corrects colour and distortion | inner | 90 0 0
+part: Lens element 4 | lens | 0 50 58 | 44 4 | #cfe3ff | glass | Glass element that corrects colour and distortion | inner | 90 0 0
+part: Lens element 5 | lens | 0 50 48 | 40 4 | #cfe3ff | glass | Glass element that corrects colour and distortion | inner | 90 0 0
+part: Aperture blades | fan | 0 50 64 | 40 .8 9 | #101114 | metal | Iris that opens and closes to control light | inner | 90 0 0 | 20
+part: Autofocus motor ring | torus | 0 50 52 | 60 6 | #9aa0a8 | steel | Ultrasonic motor that moves the focus group | inner | 90 0 0
+part: Mirror | box | 0 52 22 | 58 1.4 36 | #cfd6e0 | glass | Flips up so light reaches the sensor | inner | -45 0 0
+part: Focusing screen | box | 0 76 8 | 36 1 26 | #d8e6ee | glass | Frosted screen on which you compose | inner
+part: Pentaprism | hex | 0 80 -14 | 34 28 | #9fa6b0 | glass | Flips the image the right way up for the eyepiece | core | 90 0 0
+part: Shutter curtain | box | 0 50 -12 | 46 30 1.4 | #0f1013 | metal | Metal blades that open for the exposure time | core
+part: Image sensor | box | 0 50 -16 | 36 24 2 | #223a6a | pcb | Full-frame CMOS sensor: turns light into data | core
+part: Image processor board | box | 0 50 -22 | 60 50 1.6 | #1f6a3a | pcb | Main board with the image processor | core
+part: Processor chip | box | 8 56 -23.4 | 14 14 1.4 | #101114 | plastic | Processes the sensor data into a JPEG/RAW file | core
+part: Memory chip | box | -14 44 -23.4 | 10 8 1.2 | #17181c | plastic | Working memory for burst shooting | core
+part: SD memory card | box | -48 46 -10 | 24 3 32 | #101114 | plastic | Removable card that stores photos | inner
+part: Battery | rbox | 52 42 4 | 30 52 22 3 | #2a6bc4 | metal | Rechargeable Li-ion battery | core
+part: Image stabiliser coil | torus | 0 50 -8 | 44 4 | #b87333 | copper | Magnetic coil that shifts the sensor against shake | core | 90 0 0
+part: Strap lug left | torus | -72 86 0 | 10 3 | #9aa0a8 | steel | Loop for the neck strap | inner | 0 0 90
+part: Strap lug right | torus | 72 86 0 | 10 3 | #9aa0a8 | steel | Loop for the neck strap | inner | 0 0 90
+part: Power / shutter wire | pipe | 0 0 0 | 1.6 | #c4261d | plastic | Power to the board | inner |  |  | 52 42 4; 40 44 -8; 20 48 -18; 8 52 -22
+part: Sensor flex cable | pipe | 0 0 0 | 2 | #e0a100 | plastic | Ribbon cable from sensor to processor | inner |  |  | 0 50 -17; 0 50 -20; -6 50 -22
+part: Body screw 1 | screw | -60 90 -30 | 3 8 | #9aa0a6 | steel | Holds the body shells together | outer | 90 0 0
+part: Body screw 2 | screw | 60 90 -30 | 3 8 | #9aa0a6 | steel | Holds the body shells together | outer | 90 0 0
+part: Body screw 3 | screw | -60 10 -30 | 3 8 | #9aa0a6 | steel | Holds the body shells together | outer | 90 0 0
+part: Body screw 4 | screw | 60 10 -30 | 3 8 | #9aa0a6 | steel | Holds the body shells together | outer | 90 0 0` },
+ { re: /(smartphone|iphone|mobile phone|cell ?phone|\bphone\b|گوشی|موبایل)/i, text: `title: Smartphone
+part: Aluminium frame | rbox | 0 80 0 | 72 154 8.4 11 | #8e939c | aluminum | Machined metal band: it is the tool's structural skeleton | outer
+part: Back glass | rbox | 0 80 -4.3 | 70 152 .9 10 | #1b2230 | glass | Glass back that allows wireless charging | outer
+part: Front cover glass | rbox | 0 80 4.3 | 70 152 .9 10 | #aab8d0 | glass | Tough cover glass | outer
+part: OLED display | rbox | 0 80 3.2 | 67 146 1 9 | #0a1a33 | screen | OLED panel: each pixel makes its own light | outer
+part: Battery cell | rbox | 0 66 -0.4 | 56 78 4.6 3 | #cfd4dc | metal | Lithium-polymer battery | core
+part: Logic board | rbox | 0 128 -0.6 | 62 38 1.6 2 | #1f6a3a | pcb | Main board that carries every chip | core
+part: System-on-chip (CPU/GPU) | box | -8 130 0.6 | 13 13 1.2 | #101114 | plastic | The processor: CPU, GPU and neural engine in one | core
+part: Memory chip | box | 10 130 0.6 | 11 11 1.1 | #17181c | plastic | RAM | core
+part: Modem chip | box | -4 116 0.6 | 11 9 1 | #17181c | plastic | Cellular modem | core
+part: Wireless charging coil | torus | 0 86 -3 | 44 3 | #b87333 | copper | Copper coil that picks up magnetic charging | inner | 90 0 0
+part: Camera plate | rbox | -18 134 -5 | 30 30 1.4 7 | #1b2230 | glass | Raised camera island on the back | outer
+part: Camera lens 1 | cylz | -24 141 -7.5 | 11 4 | #101114 | metal | Camera barrel | inner
+part: Camera glass 1 | lens | -24 141 -9.6 | 8 1 | #7ea8ff | glass | Coated lens element | inner | 90 0 0
+part: Camera lens 2 | cylz | -12 141 -7.5 | 11 4 | #101114 | metal | Camera barrel | inner
+part: Camera glass 2 | lens | -12 141 -9.6 | 8 1 | #7ea8ff | glass | Coated lens element | inner | 90 0 0
+part: Camera lens 3 | cylz | -18 128 -7.5 | 11 4 | #101114 | metal | Camera barrel | inner
+part: Camera glass 3 | lens | -18 128 -9.6 | 8 1 | #7ea8ff | glass | Coated lens element | inner | 90 0 0
+part: Flash LED | sphere | -6 136 -6.4 | 4 4 1.6 | #fff3b0 | led | Flash and torch | inner
+part: Front camera | cylz | 0 150 3.6 | 4 2 | #101114 | metal | Selfie camera | inner
+part: Speaker | rbox | 0 152 1.6 | 14 2.4 3 1 | #cfd4dc | metal | Earpiece speaker | inner
+part: Taptic engine | rbox | 18 40 -0.6 | 16 38 5 2 | #9aa0a8 | metal | Linear motor that makes the vibration | core
+part: Loudspeaker | rbox | -14 14 -0.6 | 22 10 5 2 | #9aa0a8 | metal | Bottom speaker | inner
+part: USB-C port | rbox | 0 3 0 | 9 3.6 3.4 1.2 | #9aa0a8 | steel | Charging and data | inner
+part: SIM tray | rbox | 36.4 100 0 | 1.2 24 2.4 .5 | #cfd4dc | steel | Slides out to hold the SIM card | inner
+part: Power button | rbox | 36.8 110 0 | 1.6 14 3 .6 | #8e939c | aluminum | Side button | outer
+part: Volume buttons | rbox | -36.8 118 0 | 1.6 26 3 .6 | #8e939c | aluminum | Volume up and down | outer
+part: Antenna line | pipe | 0 0 0 | 1 | #d4af37 | gold | Part of the frame antenna | inner |  |  | -34 150 0; -34 100 -1; -34 60 0
+part: Ribbon cable | pipe | 0 0 0 | 2.2 | #e0a100 | plastic | Flex cable joining display to board | inner |  |  | 0 150 1.8; 4 140 1.4; 6 132 .6
+part: Screw 1 | screw | -28 150 0 | 1.4 4 | #9aa0a6 | steel | Pentalobe screw | inner | 90 0 0
+part: Screw 2 | screw | 28 150 0 | 1.4 4 | #9aa0a6 | steel | Pentalobe screw | inner | 90 0 0
+part: Screw 3 | screw | -28 10 0 | 1.4 4 | #9aa0a6 | steel | Pentalobe screw | inner | 90 0 0
+part: Screw 4 | screw | 28 10 0 | 1.4 4 | #9aa0a6 | steel | Pentalobe screw | inner | 90 0 0
+part: Screw 5 | screw | -30 80 0 | 1.4 4 | #9aa0a6 | steel | Pentalobe screw | inner | 90 0 0
+part: Screw 6 | screw | 30 80 0 | 1.4 4 | #9aa0a6 | steel | Pentalobe screw | inner | 90 0 0` },
+ { re: /(headphone|headset|earphone|هدفون|هدست)/i, text: `title: Wireless headphones
+part: Headband | pipe | 0 0 0 | 9 | #25272b | plastic | Adjustable band that holds both ear cups | outer |  |  | -62 80 0; -58 118 0; -34 150 0; 0 164 0; 34 150 0; 58 118 0; 62 80 0
+part: Headband cushion | pipe | 0 0 0 | 12 | #15171a | rubber | Soft pad on top of the head | outer |  |  | -20 160 0; 0 165 0; 20 160 0
+part: Steel slider left | pipe | 0 0 0 | 3 | #b8bcc4 | steel | Telescoping arm that adjusts the size | inner |  |  | -66 78 0; -62 100 0; -58 118 0
+part: Steel slider right | pipe | 0 0 0 | 3 | #b8bcc4 | steel | Telescoping arm that adjusts the size | inner |  |  | 66 78 0; 62 100 0; 58 118 0
+part: Ear cup left | lathe | -66 80 0 | 74 26 | #25272b | plastic | Outer shell of the ear cup | outer | 0 0 90 |  | 0:0, 0.8:0, 1:.2, 1:.7, .85:1, 0:1
+part: Ear pad left | torus | -54 80 0 | 66 20 | #15171a | fabric | Memory-foam pad sealing around the ear | outer | 0 0 90
+part: Driver magnet left | cylx | -60 80 0 | 34 8 | #8a8f98 | steel | Neodymium magnet of the speaker driver | core
+part: Voice coil left | torus | -56 80 0 | 30 4 | #b87333 | copper | Copper coil that moves the diaphragm | core | 0 0 90
+part: Diaphragm left | dome | -52 80 0 | 40 6 | #e8e2d2 | fabric | Thin membrane that pushes the air to make sound | core | 0 0 90
+part: Driver frame left | torus | -58 80 0 | 42 4 | #3a3d44 | plastic | Frame holding the diaphragm | inner | 0 0 90
+part: Noise-cancel mic left | sphere | -74 98 10 | 3 3 3 | #101114 | metal | Listens to outside noise so it can be cancelled | inner
+part: Ear cup right | lathe | 66 80 0 | 74 26 | #25272b | plastic | Outer shell of the ear cup | outer | 0 0 90 |  | 0:0, .8:0, 1:.2, 1:.7, .85:1, 0:1
+part: Ear pad right | torus | 54 80 0 | 66 20 | #15171a | fabric | Memory-foam pad sealing around the ear | outer | 0 0 90
+part: Driver magnet right | cylx | 60 80 0 | 34 8 | #8a8f98 | steel | Neodymium magnet of the speaker driver | core
+part: Voice coil right | torus | 56 80 0 | 30 4 | #b87333 | copper | Copper coil that moves the diaphragm | core | 0 0 90
+part: Diaphragm right | dome | 52 80 0 | 40 6 | #e8e2d2 | fabric | Thin membrane that pushes the air to make sound | core | 0 0 -90
+part: Driver frame right | torus | 58 80 0 | 42 4 | #3a3d44 | plastic | Frame holding the diaphragm | inner | 0 0 90
+part: Noise-cancel mic right | sphere | 74 98 10 | 3 3 3 | #101114 | metal | Listens to outside noise so it can be cancelled | inner
+part: Battery | rbox | 72 72 -12 | 10 28 20 2 | #2a6bc4 | metal | Rechargeable cell (30+ hours) | core
+part: Bluetooth / ANC board | rbox | -72 74 -10 | 6 30 24 1 | #1f6a3a | pcb | Bluetooth radio and noise-cancelling processor | core
+part: Processor chip | box | -75.4 76 -10 | 1.4 9 9 | #101114 | plastic | Audio DSP | core
+part: Control buttons | rbox | 80 86 10 | 4 8 24 1.5 | #3a3d44 | plastic | Play, volume and power | inner
+part: Charging port | rbox | 72 58 10 | 6 3.4 9 1.2 | #9aa0a8 | steel | USB-C charging | inner
+part: Boom mic | rbox | -76 70 22 | 4 3 14 1.2 | #101114 | plastic | Voice microphone | inner
+part: Hinge pin left | cylz | -64 114 0 | 5 12 | #9aa0a8 | steel | Lets the cup swivel flat | inner
+part: Hinge pin right | cylz | 64 114 0 | 5 12 | #9aa0a8 | steel | Lets the cup swivel flat | inner
+part: Signal wire | pipe | 0 0 0 | 1.5 | #c4261d | plastic | Link between the two cups | inner |  |  | -72 84 -8; -66 120 -2; -30 150 -2; 0 160 -2; 30 150 -2; 66 120 -2; 72 84 -8` },
+ { re: /(engine|piston|combustion|موتور.?(ماشین|خودرو|بنزینی|احتراق)|پیستون)/i, text: `title: Single-cylinder engine
+part: Crankcase | rbox | 0 30 0 | 96 60 70 10 | #6a7079 | aluminum | Case that holds the crankshaft in oil | outer
+part: Oil pan | rbox | 0 -4 0 | 84 12 62 5 | #3a3d44 | steel | Oil reservoir at the bottom | outer
+part: Cylinder block | lathe | 0 100 0 | 60 80 | #59606a | steel | Cast block that guides the piston | outer |  |  | 0:0, .9:0, 1:.04, .86:.06, .86:.94, 1:.96, 1:1, .78:1, .78:.04, 0:.04
+part: Cooling fin 1 | torus | 0 76 0 | 76 3 | #6a7079 | aluminum | Fin that sheds heat to the air | outer
+part: Cooling fin 2 | torus | 0 85 0 | 76 3 | #6a7079 | aluminum | Fin that sheds heat to the air | outer
+part: Cooling fin 3 | torus | 0 94 0 | 76 3 | #6a7079 | aluminum | Fin that sheds heat to the air | outer
+part: Cooling fin 4 | torus | 0 103 0 | 76 3 | #6a7079 | aluminum | Fin that sheds heat to the air | outer
+part: Cooling fin 5 | torus | 0 112 0 | 76 3 | #6a7079 | aluminum | Fin that sheds heat to the air | outer
+part: Cooling fin 6 | torus | 0 121 0 | 76 3 | #6a7079 | aluminum | Fin that sheds heat to the air | outer
+part: Cylinder head | rbox | 0 150 0 | 68 26 56 7 | #59606a | aluminum | Closes the top of the cylinder and holds the valves | outer
+part: Valve cover | rbox | 0 170 0 | 60 12 48 5 | #2b2d33 | plastic | Cover for the valve train | outer
+part: Piston | cyl | 0 84 0 | 52 34 | #c9ccd1 | aluminum | Slides up and down, pushed by the burning fuel | core
+part: Piston ring 1 | torus | 0 94 0 | 53 2 | #2b2d33 | steel | Seals the gap and wipes oil off the wall | core
+part: Piston ring 2 | torus | 0 89 0 | 53 2 | #2b2d33 | steel | Seals the gap and wipes oil off the wall | core
+part: Piston ring 3 | torus | 0 84 0 | 53 2 | #2b2d33 | steel | Seals the gap and wipes oil off the wall | core
+part: Wrist pin | cylz | 0 72 0 | 9 40 | #9aa0a8 | chrome | Joins the piston to the connecting rod | core
+part: Connecting rod | rbox | 0 48 0 | 10 50 18 4 | #b8bcc4 | steel | Turns the piston's push into rotation | core
+part: Crank pin | cylz | 0 28 0 | 12 22 | #9aa0a8 | chrome | Offset pin that the rod turns around | core |  | 360
+part: Crank web | cyl | 0 26 0 | 36 6 | #8a8f98 | steel | Counterweighted arm of the crankshaft | core | 90 0 0 | 360
+part: Crankshaft | cylx | 0 24 0 | 14 118 | #cfd3d8 | chrome | Main shaft that carries the engine's power out | core |  | 360
+part: Flywheel | cylx | 54 24 0 | 56 12 | #4a4d55 | steel | Heavy wheel that smooths the power strokes | inner |  | 360
+part: Flywheel teeth | gear | 54 24 0 | 60 4 40 | #3a3d44 | steel | Starter ring gear | inner | 0 0 90 | 360
+part: Camshaft | cylx | 0 52 -20 | 9 66 | #b8bcc4 | steel | Opens the valves at exactly the right moment | core |  | 180
+part: Cam lobe intake | cyl | -8 52 -20 | 18 7 | #9aa0a8 | steel | Lobe that pushes the intake valve open | core | 0 0 90 | 180
+part: Cam lobe exhaust | cyl | 8 52 -20 | 18 7 | #9aa0a8 | steel | Lobe that pushes the exhaust valve open | core | 0 0 90 | 180
+part: Crank timing gear | gear | -34 24 -6 | 30 6 24 | #c9ccd1 | steel | Drives the cam at half speed | inner | 0 0 90 | -360
+part: Cam timing gear | gear | -34 52 -20 | 46 6 40 | #c9ccd1 | steel | Twice the size of the crank gear: half the speed | inner | 0 0 90 | 180
+part: Valve stem intake | cyl | -10 146 0 | 4 34 | #cfd3d8 | steel | Valve stem | core
+part: Valve head intake | cone | -10 128 0 | 14 5 | #9aa0a8 | steel | Valve head that seals the combustion chamber | core | 180 0 0
+part: Valve spring intake | spring | -10 150 0 | 12 18 6 1.6 | #c4261d | steel | Closes the valve again | inner
+part: Rocker arm intake | rbox | -10 166 0 | 6 5 24 2 | #8a8f98 | steel | Lever from the camshaft push-rod to the valve | inner
+part: Valve stem exhaust | cyl | 10 146 0 | 4 34 | #cfd3d8 | steel | Valve stem | core
+part: Valve head exhaust | cone | 10 128 0 | 14 5 | #9aa0a8 | steel | Valve head that seals the combustion chamber | core | 180 0 0
+part: Valve spring exhaust | spring | 10 150 0 | 12 18 6 1.6 | #c4261d | steel | Closes the valve again | inner
+part: Rocker arm exhaust | rbox | 10 166 0 | 6 5 24 2 | #8a8f98 | steel | Lever from the camshaft push-rod to the valve | inner
+part: Push rod intake | cyl | -22 110 -10 | 4 90 | #9aa0a8 | steel | Rod that carries cam motion up to the rocker | inner
+part: Push rod exhaust | cyl | 22 110 -10 | 4 90 | #9aa0a8 | steel | Rod that carries cam motion up to the rocker | inner
+part: Spark plug | lathe | 0 174 18 | 14 34 | #e8e2d2 | ceramic | Makes the spark that ignites the fuel | inner |  |  | 0:0, .5:0, .5:.2, 1:.25, 1:.5, .6:.55, .6:1, 0:1
+part: Intake pipe | pipe | 0 0 0 | 12 | #9aa0a8 | aluminum | Brings fuel and air into the cylinder | outer |  |  | -10 146 0; -26 152 18; -44 150 30; -60 146 30
+part: Exhaust pipe | pipe | 0 0 0 | 14 | #6a4a3a | steel | Carries burnt gas out | outer |  |  | 10 146 0; 26 150 -18; 46 148 -30; 64 142 -30
+part: Head bolt 1 | hex | -24 166 -20 | 7 8 | #9aa0a6 | steel | Clamps the head onto the block | inner
+part: Head bolt 2 | hex | 24 166 -20 | 7 8 | #9aa0a6 | steel | Clamps the head onto the block | inner
+part: Head bolt 3 | hex | -24 166 20 | 7 8 | #9aa0a6 | steel | Clamps the head onto the block | inner
+part: Head bolt 4 | hex | 24 166 20 | 7 8 | #9aa0a6 | steel | Clamps the head onto the block | inner
+part: Head bolt 5 | hex | 0 150 -24 | 7 8 | #9aa0a6 | steel | Clamps the head onto the block | inner
+part: Head bolt 6 | hex | 0 150 24 | 7 8 | #9aa0a6 | steel | Clamps the head onto the block | inner` },
+];
+const libFor = s => { s = String(s || ""); for (const m of LIB) if (m.re.test(s)) return m; return null };
+window.PHR_OBJ3D = { libFor, libText: str => { const m = libFor(String(str || "").slice(0, 700)); return m ? m.text : null } };
 function mount(el, cfg, u) {
-  const T = u.L(L), c = cfg.map;
-  const parts = (cfg.all.part || []).map(parsePart).filter(Boolean).slice(0, 70);
-  const title = c.title || c.name || "";
+  const T = u.L(L); let c = cfg.map, all = cfg.all; const ownTitle = c.title || c.name || "";
+  { const lb = libFor(ownTitle + " " + (all.part || []).slice(0, 4).join(" ")); if (lb) { try { const pp = u.parse(lb.text); c = pp.map; all = pp.all } catch (e) { } } }
+  const parts = (all.part || []).map(parsePart).filter(Boolean).slice(0, 100);
+  const title = ownTitle || c.title || c.name || "";
   el.innerHTML = u.head(T.badge, title, parts.length ? parts.length + " " + T.parts : "") + `<div class="ox-v" data-v style="position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--ln);background:#0a0c11;margin:0 14px"></div><div class="phx-row" style="margin:10px 14px 0;flex-wrap:wrap" data-modes></div><div style="margin:2px 14px 0;display:flex;align-items:center;gap:10px" data-amtw><span class="phx-lbl" style="margin:0;white-space:nowrap">${esc(T.amt)}</span><input class="phx-rng" type="range" min="0" max="100" value="70" data-amt style="flex:1"></div><div data-info style="margin:8px 14px 0;padding:11px 13px;border-radius:14px;background:var(--bg1);border:1px solid var(--ln);min-height:64px;font:500 13px/1.55 'Inter Tight','Vazirmatn'" dir="auto"></div><div data-chips style="margin:10px 14px 0;display:flex;flex-wrap:wrap;gap:6px;max-height:112px;overflow:auto"></div><div class="phx-note">${esc(T.tip)}</div>`;
   const vEl = el.querySelector("[data-v]"), info = el.querySelector("[data-info]"), chips = el.querySelector("[data-chips]"), modesEl = el.querySelector("[data-modes]"), amt = el.querySelector("[data-amt]");
   if (!parts.length) { vEl.outerHTML = `<div class="phx-note">${esc(T.none)}</div>`; return }
@@ -217,6 +497,7 @@ function mount(el, cfg, u) {
 const PROMPT = `3D INSIDE OF AN OBJECT (the user names or photographs a device, tool, machine, appliance, gadget, vehicle part, instrument or any physical object and wants to see it in 3D with its internal parts / how it works inside / exploded view / cutaway / teardown). Emit one \`\`\`object3d block — the card draws a realistic orbitable 3D model with Assembled / Exploded / X-ray / Cutaway / Run (parts move) / Part tour (walks through every component) views; tapping a part shows what it does. If the user sent a photo, identify the object first and model what you see (say so if unsure).
  title: Object name
  part: Name | shape | x y z | size | #color | material | what it does (one short sentence) | layer | rx ry rz (degrees, optional) | spin (deg/sec about the part's own axis, optional) | extra (optional)
+PRIORITY: for ANY physical object, tool, machine or device (drill, watch, engine, camera, phone…) ALWAYS answer with this object3d block — never with a generic primitive-shape 3D builder (model3d), because that gives childish boxes and circles. A cordless drill, for example, is already built in: just emit the block with the line 'title: Cordless drill' and one part line (the card fills in the full model of 70+ real parts).
 GOAL: it must look like a real engineered product, NOT a pile of boxes, circles and triangles. Never model a component as a plain box/cylinder when a better shape exists. Real parts have rounded edges, chamfers, holes, teeth, threads, curves.
 SHAPES (axis = Y unless rotated with rx ry rz; size numbers in the same unit as x y z, any unit — the card rescales):
  rbox  w h d radius      rounded-edge box — USE THIS for every casing, body, panel, button, battery, board, bracket (radius ≈ 6-15% of the smallest side)
@@ -242,5 +523,5 @@ Example lines:
  part: Power wire red | pipe | 0 0 0 | 1.6 | #c4261d | plastic | Carries battery current to the motor | inner | | | 0 20 0; 4 40 10; 10 70 14; 6 92 6
 After the block add 2-3 sentences in the user's language: how it works inside and the most important part.`;
 PHX.register({ id: "object3d", alias: ["object3d", "inside3d", "xray3d", "teardown", "exploded", "cutaway"], title: { en: "3D inside" }, building: { en: "Disassembling the object…", fa: "در حال باز کردن قطعات…" }, act: { en: "Modelling the inside", fa: "ساخت مدل درونی" },
-  want: /(exploded view|cut.?away|teardown|tear down|inside (of )?(a |an |the )?\w+ in 3d|internal (parts|structure|components)|how .{0,30} works inside|x.?ray (view|of)|3d.{0,20}(inside|internals?|internal parts)|نمای انفجاری|داخل(ش|\s?\S{0,12})?.{0,20}(سه.?بعدی|3d)|(سه.?بعدی|3d).{0,25}(داخل|درون|قطعات|اجزا)|قطعات (داخلی|درونی)|اجزای (داخلی|درونی)|ساختار (داخلی|درونی)|درون (ابزار|دستگاه|وسیله)|از داخل)/i, prompt: PROMPT, mount });
+  want: /(\b(build|make|create|model|draw|show|design)\b.{0,24}\b(drill|screwdriver|hammer drill|impact driver|saw|grinder|engine|motor|watch|camera|flashlight|vacuum|blender|printer|robot|gearbox|turbine|pump|lock|drone|headphones?|speaker|microphone|keyboard|mouse|clock|bike|bicycle|phone|smartphone|iphone|piston)\b|(دریل|پیچ.?گوشتی|اره|سنگ.?فرز|موتور|ساعت|دوربین|چراغ.?قوه|جاروبرقی|مخلوط.?کن|پرینتر|ربات|گیربکس|توربین|پمپ|قفل|پهپاد|هدفون|بلندگو|میکروفون|کیبورد|ماوس|دوچرخه|گوشی|موبایل|پیستون).{0,12}(بساز|بسازید|درست کن|طراحی کن|نشون بده|نشان بده|مدل کن)|(بساز|بسازید|درست کن|مدل کن).{0,14}(گوشی|موبایل|دریل|پیچ.?گوشتی|اره|سنگ.?فرز|موتور|ساعت|دوربین|چراغ.?قوه|جاروبرقی|ربات|گیربکس|توربین|پمپ|قفل|پهپاد|هدفون)|exploded view|cut.?away|teardown|tear down|inside (of )?(a |an |the )?\w+ in 3d|internal (parts|structure|components)|how .{0,30} works inside|x.?ray (view|of)|3d.{0,20}(inside|internals?|internal parts)|نمای انفجاری|داخل(ش|\s?\S{0,12})?.{0,20}(سه.?بعدی|3d)|(سه.?بعدی|3d).{0,25}(داخل|درون|قطعات|اجزا)|قطعات (داخلی|درونی)|اجزای (داخلی|درونی)|ساختار (داخلی|درونی)|درون (ابزار|دستگاه|وسیله)|از داخل)/i, prompt: PROMPT, mount });
 })();

@@ -745,16 +745,23 @@
     rec.start(400); if (score) score.start();
     var cancelled = false; hook.cancel = function () { cancelled = true };
     await new Promise(function (res) {
-      var t0 = performance.now(); (function loop() {
+      var t0 = performance.now(), tk = 0;
+      function sched() { var id = ++tk, f = function () { if (id !== tk) return; tk++; loop() }; requestAnimationFrame(f); setTimeout(f, 300) } /* timer fallback: rAF pauses when hidden */
+      function loop() {
         if (cancelled) return res(); var t = (performance.now() - t0) / 1000; if (t >= eng.total) { eng.frame(eng.total - .01); return res() }
         eng.frame(t); if (!poster && t > Math.min(2.2, eng.total * .3)) { try { poster = cv.toDataURL("image/jpeg", .7) } catch (e) { } }
-        hook.prog && hook.prog(t / eng.total); requestAnimationFrame(loop)
-      })()
+        hook.prog && hook.prog(t / eng.total); sched()
+      }
+      loop()
     });
-    await new Promise(function (r) { setTimeout(r, 250) }); try { rec.stop() } catch (e) { } await done; if (score) score.stop();
+    hook.fin && hook.fin();
+    try { rec.requestData() } catch (e) { }
+    await new Promise(function (r) { setTimeout(r, 300) }); try { rec.stop() } catch (e) { }
+    await Promise.race([done, new Promise(function (r) { setTimeout(r, 5000) })]); /* onstop can never fire on some iOS builds */
+    try { if (score) score.stop() } catch (e) { }
     D.removeEventListener("visibilitychange", onVis); try { wl && wl.release() } catch (e) { } stream.getTracks().forEach(function (tk) { try { tk.stop() } catch (e) { } });
     if (cancelled) return null;
-    var type = (rec.mimeType || mime || "video/webm").split(";")[0], blob = new Blob(chunks, { type: type });
+    var type = (rec.mimeType || mime || "video/webm").split(";")[0], blob = new Blob(chunks, { type: type }); if (!blob.size) throw new Error("the browser returned an empty recording — try again with the screen on");
     return { blob: blob, mime: type, ext: /mp4/.test(type) ? "mp4" : "webm", poster: poster, interrupted: !vis }
   }
 
@@ -852,6 +859,7 @@
         script.scenes.forEach(function (s) { if (s.bg === "image" && !s._bmp) s.bg = "gradient" })
       }
       setStage("Recording…", 30); hook.prog = function (f) { UI.pct = 30 + f * 68; var b = D.querySelector("#vsx .bar i"); if (b) b.style.width = Math.round(UI.pct) + "%"; var m = D.querySelector("#vsx .mn"); if (m) m.textContent = "Recording… " + Math.round(f * 100) + "%"; if (UI.cid) cardSet(UI.cid, "run", { t: "Recording…", p: UI.pct }) };
+      hook.fin = function () { setStage("Finishing the file…", 99) };
       UI.cancel = function () { if (hook.cancel) hook.cancel() };
       var r = await produce(script, o, cv, hook); UI.cancel = null; if (!UI.busy) return;
       if (!r) { UI.busy = false; view(); return }
@@ -859,10 +867,10 @@
       UI.res = { title: rec.title, poster: r.poster, url: r.blob ? URL.createObjectURL(r.blob) : "", blob: r.blob, ext: r.ext, mime: r.mime, fresh: true, id: rec.id, cid: UI.cid };
       if (UI.cid) cardSet(UI.cid, 'ok', { title: rec.title, poster: r.poster });
       if (r.interrupted) UI.err = "The screen was hidden while recording, so parts of the video may be frozen. Run it again and keep the screen open.";
-      if (r.blob) await libSave(rec);
+      if (r.blob) await Promise.race([libSave(rec), new Promise(function (q) { setTimeout(q, 4000) })]);
       if (false) 0;
     } catch (e) { UI.err = "Couldn't finish the video: " + str(e && e.message || e, 120); if (UI.cid) cardSet(UI.cid, "bad", { t: "Something went wrong while recording. Your idea is kept." }) }
-    w3free(); UI.busy = false; UI.cancel = null; await refreshLib(); view();
+    w3free(); UI.busy = false; UI.cancel = null; view(); await Promise.race([refreshLib(), new Promise(function (q) { setTimeout(q, 3000) })]); view();
   }
   function parseLen(t) {
     t = String(t || "").replace(/[۰-۹]/g, function (d) { return "۰۱۲۳۴۵۶۷۸۹".indexOf(d) }).replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d) }).toLowerCase();
