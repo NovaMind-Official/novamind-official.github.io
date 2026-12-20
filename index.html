@@ -1793,7 +1793,7 @@ body.light-theme .msg.ai .katex-display{background:rgba(43,35,19,.03)}
 @media(prefers-reduced-motion:reduce){.pa-r{opacity:1;transform:none;transition:none}.pa-orb:before,.pa-orb i,#pa-ao,.pa-gem{animation:none}}
 </style>
 </head>
-<body onclick="closeMenus(event)" data-accent="iris"><script>try{if(localStorage.getItem("phraortes_theme")!=="dark")document.body.classList.add("light-theme")}catch(e){}</script>
+<body onclick="closeMenus(event)" data-accent="iris"><script>try{var _t=localStorage.getItem("phraortes_theme");var _l=_t?_t==="light":!(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);if(_l)document.body.classList.add("light-theme")}catch(e){}</script>
 <noscript><h1>Phraortes — AI Study Assistant</h1><p>Phraortes is an AI study assistant that solves math, physics and chemistry step by step, with live graphs, 3D molecules, an equation balancer and working electric circuits. Persian and English.</p><ul><li>Step-by-step solutions for math, physics and chemistry</li><li>Interactive graphs and physics simulations</li><li>Periodic table, 3D molecules and chemical equation balancer</li><li>Electric circuit solver with live current animation</li><li>Persian and English</li></ul><p>Please enable JavaScript to use Phraortes.</p></noscript>
 <style id="phr-lux-ui">
 /* ── Aurora ── */
@@ -3932,7 +3932,7 @@ PHR_onLoad(()=>{
   const saved=localStorage.getItem("phraortes_google");
   if(saved){try{updateGoogleUI(JSON.parse(saved))}catch(e){}}
   initAccent();
-  if(localStorage.getItem("phraortes_theme")!=="dark"){document.body.classList.add("light-theme");document.getElementById("theme-toggle").checked=true}
+  (function(){var t=localStorage.getItem("phraortes_theme");var l=t?t==="light":!(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);document.body.classList.toggle("light-theme",l);document.getElementById("theme-toggle").checked=l;try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",function(e){if(localStorage.getItem("phraortes_theme"))return;document.body.classList.toggle("light-theme",!e.matches);var c=document.getElementById("theme-toggle");if(c)c.checked=!e.matches})}catch(x){}})()
   handleOAuthRedirect();
   if(!chats.length)newChat();else loadChat(curId);
   renderBilling();updateModelUI(activeModel);initPlanUI();updateActivePersonaBadge();checkWhatsNew();
@@ -8794,5 +8794,85 @@ body:not(#_) #tools-menu .tool-group-label{color:var(--text-muted)!important}
 body:not(#_) #tools-menu .tool-tile{background:var(--card)!important;border-color:var(--card-bd)!important}
 body:not(#_) #tools-menu .tt-ic{border:0!important;box-shadow:none!important}
 </style>
+
+<style id="phr-v16-lightfix">
+/* light-theme legibility fixes */
+body.light-theme .wn-header-sub,body.light-theme .wn-entry-date{color:#6f6857!important}
+body.light-theme .wn-entry-title{color:#1d1b16!important}
+body.light-theme .wn-entry-desc{color:#4a4538!important}
+body.light-theme .wn-header-title,body.light-theme .wn-title{color:#1d1b16!important}
+body.light-theme #templates-panel *,body.light-theme [id*="template"] .tpl-item,body.light-theme [class*="tpl"]{color:#1d1b16}
+body.light-theme #persona-manager *,body.light-theme [id*="persona"] [class*="sub"]{color:#4a4538}
+body.light-theme .tool-group-label{color:#5d5646!important}
+body.light-theme .btn-new-chat-icon,body.light-theme .btn-new-chat-icon *{color:#fff!important}
+body.light-theme .hq-tabs button,body.light-theme .hq button{color:#4a4538}
+body.light-theme .acc-rank h4,body.light-theme #account-page h4{color:#4a4538!important}
+body.light-theme #ws-tab-canvas.ws-tab-btn.active{color:#fff!important}
+body.light-theme #pomo-start-btn{color:#1d1b16!important}
+body.light-theme #pomo-time,body.light-theme [id*="pomo"] [class*="time"]{color:#f4f1e8!important}
+body.light-theme .t2-sub,body.light-theme .dq-tag,body.light-theme .dq-ex{color:#4a4538!important}
+body.light-theme .t2-x,body.light-theme .t2-btn.ghost,body.light-theme .dq-o{color:#1d1b16!important}
+</style>
+
+<script id="phr-contrast-guard">
+(function(){
+ var SEL='div,span,p,a,button,label,h1,h2,h3,h4,h5,h6,li,td,th,summary,small,b,i,em,strong,input,textarea,select';
+ var touched=[],busy=0,timer=0,lastTheme='';
+ function P(c){var m=c&&c.match(/rgba?\(([^)]+)\)/);if(!m)return null;var a=m[1].split(/[ ,\/]+/).filter(Boolean).map(parseFloat);return{r:a[0],g:a[1],b:a[2],a:a.length>3?a[3]:1}}
+ function lum(r,g,b){var f=function(v){v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(r)+.7152*f(g)+.0722*f(b)}
+ function cr(a,b){var x=lum(a.r,a.g,a.b),y=lum(b.r,b.g,b.b);if(x<y){var t=x;x=y;y=t}return(x+.05)/(y+.05)}
+ function bgOf(el){
+  var layers=[],n=el,res=null;
+  while(n&&n.nodeType===1){
+   var cs=getComputedStyle(n),bi=cs.backgroundImage,bc=P(cs.backgroundColor);
+   if(bi&&bi!=='none')return null;
+   if(bc&&bc.a>0){layers.push(bc);if(bc.a>=.98){res=bc;break}}
+   if(n.tagName==='CANVAS'||n.tagName==='VIDEO'||n.tagName==='IMG')return null;
+   n=n.parentElement;
+  }
+  var base=res||{r:document.body.classList.contains('light-theme')?247:7,g:document.body.classList.contains('light-theme')?243:8,b:document.body.classList.contains('light-theme')?234:18,a:1};
+  if(res&&layers.length&&layers[layers.length-1]===res)layers.pop();
+  for(var i=layers.length-1;i>=0;i--){var l=layers[i];base={r:l.r*l.a+base.r*(1-l.a),g:l.g*l.a+base.g*(1-l.a),b:l.b*l.a+base.b*(1-l.a),a:1}}
+  return base;
+ }
+ function hasText(el){for(var c=el.firstChild;c;c=c.nextSibling)if(c.nodeType===3&&c.nodeValue.trim())return true;return el.tagName==='INPUT'||el.tagName==='TEXTAREA'}
+ function vis(el){var r=el.getBoundingClientRect();if(r.width<2||r.height<2)return false;if(r.bottom<0||r.top>innerHeight+50||r.right<0||r.left>innerWidth)return false;var cs=getComputedStyle(el);return cs.visibility!=='hidden'&&cs.display!=='none'&&parseFloat(cs.opacity)>.05}
+ function clear(){touched.forEach(function(e){if(e.dataset&&e.dataset.cg){e.style.removeProperty('color');e.style.removeProperty('-webkit-text-fill-color');delete e.dataset.cg}});touched=[]}
+ function scan(){
+  busy=0;
+  var th=document.body.classList.contains('light-theme')?'l':'d';
+  if(th!==lastTheme){clear();lastTheme=th}
+  var list=document.querySelectorAll(SEL),n=0;
+  for(var i=0;i<list.length&&n<1800;i++){
+   var el=list[i];
+   if(!hasText(el))continue;
+   n++;
+   if(!vis(el))continue;
+   var cs=getComputedStyle(el),fg=P(cs.color);
+   if(!fg||fg.a<.08)continue;
+   if(cs.webkitTextFillColor&&/rgba\(.*, 0\)|transparent/.test(cs.webkitTextFillColor))continue;
+   if((cs.webkitBackgroundClip||cs.backgroundClip)==='text')continue;
+   if(el.dataset.cg){continue}
+   var bg=bgOf(el);if(!bg)continue;
+   var f={r:fg.r*fg.a+bg.r*(1-fg.a),g:fg.g*fg.a+bg.g*(1-fg.a),b:fg.b*fg.a+bg.b*(1-fg.a)};
+   var r=cr(f,bg);
+   if(r<2.6){
+    var dark=lum(bg.r,bg.g,bg.b)>.35;
+    el.dataset.cg='1';
+    el.style.setProperty('color',dark?'rgb(29,27,22)':'rgb(244,241,232)','important');
+    touched.push(el);
+   }
+  }
+ }
+ function sched(){if(busy)return;busy=1;clearTimeout(timer);timer=setTimeout(function(){(window.requestIdleCallback||function(f){f()})(scan,{timeout:600})},260)}
+ function init(){
+  new MutationObserver(sched).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});
+  addEventListener('resize',sched);addEventListener('transitionend',sched,true);
+  sched();setInterval(sched,2500);
+ }
+ if(document.body)init();else addEventListener('DOMContentLoaded',init);
+ window.PHR_contrastScan=scan;
+})();
+</script>
 </body>
 </html>
