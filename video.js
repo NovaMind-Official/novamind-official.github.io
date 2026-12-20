@@ -109,7 +109,7 @@
     var usr = "Idea: " + prompt + "\nStyle: " + S.n + "\nTotal length: about " + o.len + " seconds.";
     for (var tries = 0; tries < 2; tries++) {
       try {
-        var r = await aiCall(tries ? sys + "\nIMPORTANT: keep it compact: at most 6 scenes, shortest possible text fields." : sys, tries ? usr.slice(0, 700) : usr, tries ? 35000 : 50000);
+        var r = await aiCall(tries ? sys + "\nIMPORTANT: keep it compact: at most 6 scenes, shortest possible text fields." : sys, tries ? usr.slice(0, 700) : usr, tries ? 14000 : 24000);
         var sc = sanitize(jparse(r), o); if (sc) return sc;
       } catch (e) { }
     }
@@ -732,7 +732,8 @@
   async function produce(script, o, cv, hook) {
     hook = hook || {}; var eng = new Engine(cv, script, { seed: o.seed }), mime = pickMime(), score = o.music ? Score(script.mood, eng.total) : null, wl = null;
     if (hook.engine) hook.engine(eng);
-    try { if (navigator.wakeLock) wl = await navigator.wakeLock.request("screen") } catch (e) { }
+    try { if (navigator.wakeLock) wl = await Promise.race([navigator.wakeLock.request("screen"), new Promise(function (r) { setTimeout(function () { r(null) }, 1200) })]) } catch (e) { }
+    if (score) { try { await Promise.race([score.ctx.resume(), new Promise(function (r) { setTimeout(r, 700) })]) } catch (e) { } if (score.ctx.state !== "running") { try { score.stop() } catch (e) { } score = null } } /* a suspended audio context stalls the recorder on iOS: record silently instead */
     eng.frame(0);
     if (mime === null) { /* no MediaRecorder: play only */
       return await new Promise(function (res) { var t0 = performance.now(), dead = false; hook.cancel = function () { dead = true; res(null) }; (function loop() { if (dead) return; var t = (performance.now() - t0) / 1000; if (t >= eng.total) { res({ blob: null }); return } eng.frame(t); hook.prog && hook.prog(t / eng.total); requestAnimationFrame(loop) })() })
@@ -745,11 +746,11 @@
     rec.start(400); if (score) score.start();
     var cancelled = false; hook.cancel = function () { cancelled = true };
     await new Promise(function (res) {
-      var t0 = performance.now(), tk = 0;
+      var t0 = performance.now(), tk = 0, fails = 0; setTimeout(res, (eng.total + 12) * 1000); /* hard failsafe: never hang */
       function sched() { var id = ++tk, f = function () { if (id !== tk) return; tk++; loop() }; requestAnimationFrame(f); setTimeout(f, 300) } /* timer fallback: rAF pauses when hidden */
       function loop() {
-        if (cancelled) return res(); var t = (performance.now() - t0) / 1000; if (t >= eng.total) { eng.frame(eng.total - .01); return res() }
-        eng.frame(t); if (!poster && t > Math.min(2.2, eng.total * .3)) { try { poster = cv.toDataURL("image/jpeg", .7) } catch (e) { } }
+        if (cancelled) return res(); var t = (performance.now() - t0) / 1000; if (t >= eng.total) { try { eng.frame(eng.total - .01) } catch (fe) { } return res() }
+        try { eng.frame(t) } catch (fe) { fails++; if (fails === 1 && W.console) console.warn('video frame', fe) } if (!poster && t > Math.min(2.2, eng.total * .3)) { try { poster = cv.toDataURL("image/jpeg", .7) } catch (e) { } }
         hook.prog && hook.prog(t / eng.total); sched()
       }
       loop()
@@ -784,7 +785,7 @@
       "#vsx .sty{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-bottom:12px}#vsx .sty button{border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:0;background:#0a0d1f;color:#fff;font:650 12.5px inherit;cursor:pointer;overflow:hidden;text-align:left}#vsx .sty button i{display:block;height:44px}#vsx .sty button span{display:block;padding:7px 9px}#vsx .sty button.on{border-color:#e8c468;box-shadow:0 0 0 1px #e8c468}" +
       "#vsx .cast{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 10px}#vsx .cc{position:relative;width:74px;text-align:center;font-size:11px}#vsx .cc img{width:74px;height:74px;border-radius:16px;object-fit:cover;display:block;border:1px solid rgba(255,255,255,.14)}#vsx .cc button{margin-top:4px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:inherit;border-radius:9px;font-size:11px;padding:3px 7px;margin-inline:1px}#vsx .cc .rm{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;padding:0;margin:0;background:#000a;border:1px solid #fff4}#vsx .cc .on{background:rgba(255,200,90,.25);border-color:rgba(255,200,90,.6)}#vsx .ced{position:relative;display:table;margin:8px auto;max-width:100%;touch-action:none;line-height:0}#vsx .ced img{max-width:100%;max-height:52vh;border-radius:14px;display:block;margin:auto}#vsx .ced i{position:absolute;border:2px solid #ffd27a;border-radius:50%;box-shadow:0 0 0 9999px rgba(0,0,0,.45);transform:translate(-50%,-50%);pointer-events:none}#vsx .tg{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;font-size:13.5px;border-top:1px solid rgba(255,255,255,.07)}#vsx .tg small{display:block;color:#8d8670;font-size:11.5px;margin-top:2px}#vsx .sw{flex:none;width:44px;height:26px;border-radius:99px;background:#2a2512;border:0;position:relative;cursor:pointer}#vsx .sw::after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#8d8670;transition:all .2s}#vsx .sw.on{background:#e8c468}#vsx .sw.on::after{left:21px;background:#1a1405}" +
       "#vsx .bt{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:99px;padding:12px 20px;font:700 14px inherit;cursor:pointer;border:0;background:rgba(255,255,255,.09);color:#ebe8f7;margin:4px 6px 4px 0}#vsx .bt.g{background:linear-gradient(180deg,#f0d27a,#d9ab3c);color:#1a1405;border:0;width:100%;padding:14px}#vsx .bt.s{padding:9px 15px;font-size:12.5px}" +
-      "#vsx .bar{height:7px;border-radius:7px;background:#1d1808;overflow:hidden;margin:10px 0 4px}#vsx .bar i{display:block;height:100%;background:linear-gradient(90deg,#e8c468,#b88a2a);border-radius:7px;transition:width .25s}#vsx .pv{display:block;margin:0 auto 6px;max-width:100%;max-height:52vh;border-radius:14px;background:#000;box-shadow:0 20px 50px -20px #000}" +
+      "#vsx .bar{height:7px;border-radius:7px;background:#1d1808;overflow:hidden;margin:10px 0 4px}#vsx .bar i{display:block;height:100%;background:linear-gradient(90deg,#e8c468,#fff3c4,#b88a2a,#e8c468);background-size:200% 100%;animation:vsbar 1.2s linear infinite;border-radius:7px;transition:width .25s}@keyframes vsbar{to{background-position:-200% 0}}#vsx .pv{display:block;margin:0 auto 6px;max-width:100%;max-height:52vh;border-radius:14px;background:#000;box-shadow:0 20px 50px -20px #000}" +
       "#vsx video{display:block;margin:0 auto 8px;max-width:100%;max-height:60vh;border-radius:14px;background:#000}#vsx .er{color:#ff9f9f;font-size:13px;margin:6px 0}#vsx .lb{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}#vsx .lb button{flex:none;width:92px;border:1px solid #2a2512;border-radius:12px;padding:0;background:#0a0d1f;overflow:hidden;cursor:pointer}#vsx .lb img{display:block;width:100%;height:120px;object-fit:cover}#vsx .lb span{display:block;font-size:10.5px;color:#a9a58f;padding:5px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
       "#vsx .ch{display:inline-block;border:1px solid rgba(232,196,104,.25);border-radius:99px;padding:6px 12px;margin:3px 4px 3px 0;color:#e8c468;font-size:12.5px;cursor:pointer;background:#120f07}#vsx .nt{font-size:12px;color:#8d8670;line-height:1.5;margin-top:8px}" +
       ".vsx-card{position:relative;max-width:360px;border-radius:24px;overflow:hidden;border:1px solid rgba(255,255,255,.09);background:linear-gradient(170deg,#12142b,#0b0c1a);box-shadow:0 18px 50px -18px rgba(0,0,0,.7);padding:8px;margin:6px 0;color:#f4f1ea;font-family:-apple-system,system-ui,sans-serif;direction:ltr;text-align:left}" +
@@ -848,9 +849,16 @@
     var prompt = UI.prompt.trim(); if (!prompt) { UI.err = "Describe the video first."; view(); return } var pl = parseLen(prompt); if (pl) UI.len = pl;
     UI.err = ""; UI.busy = true; UI.res = null; UI.pct = 2; var cast = UI.cast.filter(function (c) { return c.an }), o = { style: cast.length ? "world" : UI.style, len: UI.len, photos: UI.photos, music: UI.music, castN: cast.length, seed: (Date.now() % 100000) | 0 };
     setStage("Writing the storyboard…", 4); view();
-    var cv, script, eng = null, hook = {};
+    var cv, script, eng = null, hook = {}, tick = null, lt0 = performance.now();
     try {
-      script = await writeScript(prompt, o); if (!UI.busy) return; if (cast.length) script.cast = cast.map(function (c) { return { an: c.an, female: c.female, jacket: c.jacket, cap: c.cap } });
+      var sz0 = SIZES[UI.fmt], cv0 = D.getElementById("vs-cv"); if (cv0) { cv0.width = Math.round(sz0[0] / 2); cv0.height = Math.round(sz0[1] / 2) }
+      var MSG = ["Writing the storyboard", "Choosing scenes and camera moves", "Picking colours and mood", "Almost ready to record"];
+      tick = setInterval(function () {
+        var s = (performance.now() - lt0) / 1000; UI.pct = 4 + 8 * (1 - Math.exp(-s / 14)); UI.stage = MSG[Math.min(3, Math.floor(s / 7))] + "… " + Math.floor(s) + "s";
+        var b = D.querySelector("#vsx .bar i"), m = D.querySelector("#vsx .mn"); if (b) b.style.width = UI.pct + "%"; if (m) m.textContent = UI.stage; if (UI.cid) cardSet(UI.cid, "run", { t: "Writing the storyboard", p: UI.pct });
+        var c = D.getElementById("vs-cv"); if (c) { var g = c.getContext("2d"), w = c.width, h = c.height, q = g.createLinearGradient(0, 0, w, h); q.addColorStop(0, "#0b0a1a"); q.addColorStop(1, "#1b1440"); g.fillStyle = q; g.fillRect(0, 0, w, h); for (var i = 0; i < 7; i++) { var a = s * .9 + i * .9, x = w / 2 + Math.cos(a) * w * .26, y = h / 2 + Math.sin(a * 1.3) * h * .16, r = Math.min(w, h) * (.09 + .03 * Math.sin(s * 2 + i)), rg = g.createRadialGradient(x, y, 0, x, y, r * 2.4); rg.addColorStop(0, "rgba(160,150,255,.85)"); rg.addColorStop(1, "rgba(160,150,255,0)"); g.fillStyle = rg; g.fillRect(x - r * 2.4, y - r * 2.4, r * 4.8, r * 4.8) } g.fillStyle = "rgba(255,255,255,.85)"; g.font = Math.round(w * .055) + "px system-ui,sans-serif"; g.textAlign = "center"; g.fillText("Creating your video…", w / 2, h * .9) }
+      }, 60);
+      script = await writeScript(prompt, o); clearInterval(tick); tick = null; if (!UI.busy) return; if (cast.length) script.cast = cast.map(function (c) { return { an: c.an, female: c.female, jacket: c.jacket, cap: c.cap } });
       var sz = SIZES[UI.fmt]; setStage("Building the world…", 12);
       cv = D.getElementById("vs-cv"); if (!cv) { await new Promise(function (r) { setTimeout(r, 30) }); cv = D.getElementById("vs-cv") } cv.width = sz[0]; cv.height = sz[1];
       if (UI.photos) {
@@ -869,7 +877,7 @@
       if (r.interrupted) UI.err = "The screen was hidden while recording, so parts of the video may be frozen. Run it again and keep the screen open.";
       if (r.blob) await Promise.race([libSave(rec), new Promise(function (q) { setTimeout(q, 4000) })]);
       if (false) 0;
-    } catch (e) { UI.err = "Couldn't finish the video: " + str(e && e.message || e, 120); if (UI.cid) cardSet(UI.cid, "bad", { t: "Something went wrong while recording. Your idea is kept." }) }
+    } catch (e) { if (tick) clearInterval(tick); UI.err = "Couldn't finish the video: " + str(e && e.message || e, 120); if (UI.cid) cardSet(UI.cid, "bad", { t: "Something went wrong while recording. Your idea is kept." }) }
     w3free(); UI.busy = false; UI.cancel = null; view(); await Promise.race([refreshLib(), new Promise(function (q) { setTimeout(q, 3000) })]); view();
   }
   function parseLen(t) {
