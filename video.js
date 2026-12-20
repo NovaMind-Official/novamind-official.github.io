@@ -27,18 +27,49 @@
   /* ───────────── Styles ───────────── */
   var STYLES = {
     world: { n: "3D cinematic", pal: ["#0a0e16", "#3f6fa8", "#ffc98a"], bg: ["world", "world", "world", "world"], mood: "epic" },
-    real: { n: "Photoreal", pal: ["#0a0f1a", "#3a6a8a", "#ffcf8a"], bg: ["sky", "seascape", "mountains", "forest"], mood: "calm" },
-    cinematic: { n: "Cinematic", pal: ["#0b0a1f", "#6a3fa0", "#ffb067"], bg: ["mountains", "seascape", "bokeh", "sky"], mood: "epic" },
+    real: { n: "Photoreal", pal: ["#0a0f1a", "#3a6a8a", "#ffcf8a"], bg: ["land", "land", "land", "land"], mood: "calm" },
+    cinematic: { n: "Cinematic", pal: ["#0b0a1f", "#6a3fa0", "#ffb067"], bg: ["land", "land", "land", "land"], mood: "epic" },
     tech: { n: "Tech · AI", pal: ["#04050f", "#4a5fe0", "#e8c468"], bg: ["cosmos", "bokeh", "grid", "cosmos"], mood: "calm" },
-    nature: { n: "Nature", pal: ["#06141a", "#1f7a8c", "#ffd9a0"], bg: ["seascape", "forest", "mountains", "sky"], mood: "calm" },
+    nature: { n: "Nature", pal: ["#06141a", "#1f7a8c", "#ffd9a0"], bg: ["land", "land", "land", "land"], mood: "calm" },
     neon: { n: "Neon city", pal: ["#07061a", "#d0407e", "#5fe0ff"], bg: ["bokeh", "city", "bokeh", "grid"], mood: "tense" },
     minimal: { n: "Minimal", pal: ["#0c0c10", "#5a5a6a", "#f2efe6"], bg: ["gradient", "gradient", "gradient", "gradient"], mood: "bright" }
   };
   var WORLDS = ["street", "park", "manhattan", "downtown", "tower"], SHOTS3 = ["crane", "dolly", "orbit", "low", "reveal", "aerial", "follow", "closeup"], TIMES = ["day", "dusk", "night"], ACTS = ["idle", "walk", "run", "talk", "wave", "phone", "dance", "sit", "look", "laugh", "smile"];
-  var BGS = ["world", "cosmos", "city", "ocean", "aurora", "grid", "gradient", "seascape", "mountains", "bokeh", "sky", "forest", "image"];
+  var BGS = ["land", "world", "cosmos", "city", "ocean", "aurora", "grid", "gradient", "seascape", "mountains", "bokeh", "sky", "forest", "image"];
   var CAMS = ["push", "pull", "panl", "panr", "drift"], TXS = ["fade", "zoom", "wipe", "flash"], FXS = ["stars", "dust", "snow", "embers", "rain", "mist", "none"], MOODS = ["calm", "epic", "tense", "bright"];
   var FONT = "'Space Grotesk','Vazirmatn','SF Pro Display',-apple-system,system-ui,'Segoe UI',Tahoma,sans-serif";
   var SIZES = { "9:16": [720, 1280], "16:9": [1280, 720], "1:1": [960, 960] };
+
+
+  /* ───────────── Story → 3D land (World Lab) ───────────── */
+  var LANDSTYLES = { cinematic: 1, real: 1, nature: 1 }, LBIOMES = ["island", "alpine", "desert", "forest", "jungle", "tundra", "canyon", "volcano", "alien", "farmland"], LSTR = ["pyramid", "temple", "castle", "village", "windmill", "lighthouse", "ruins", "city", "ship", "hut", "camp", "obelisk", "tower", "dock"], LWEA = ["clear", "sunny", "cloudy", "fog", "rain", "storm", "snow"], LSHOT = ["orbit", "fly", "push", "crane", "static"];
+  var KW_BIOME = [[/volcan|lava|eruption|آتشفشان|گدازه/, "volcano"], [/alien|exoplanet|other planet|space colony|mars\b|سیاره|فضایی|مریخ/, "alien"], [/desert|dune|sahara|sand sea|egypt|pharaoh|nomad|camel|بیابان|صحرا|کویر|مصر|شتر|فرعون/, "desert"], [/canyon|gorge|mesa|wild west|cowboy|گردنه|دره سرخ|وسترن/, "canyon"], [/arctic|polar|tundra|iceberg|glacier|snowfield|north pole|یخ|قطب|یخچال/, "tundra"], [/jungle|rainforest|amazon|tropical forest|جنگل بارانی|آمازون/, "jungle"], [/island|beach|tropical|ocean|\bsea\b|shore|coast|pirate|sail|lighthouse|harbor|harbour|دریا|ساحل|جزیره|اقیانوس|فانوس|دزد دریایی|بندر/, "island"], [/mountain|alps|alpine|peak|summit|climb|snow-?capped|himalaya|کوه|قله|کوهستان|کوهنورد|هیمالیا/, "alpine"], [/farm|field|harvest|village|countryside|meadow|wheat|مزرعه|روستا|دشت|کشاورز|مرتع/, "farmland"], [/forest|woods|woodland|tree|fairy|jungle|جنگل|درخت/, "forest"]];
+  var KW_STR = [[/pyramid|pharaoh|sphinx|egypt|اهرام|هرم|فرعون|مصر/, "pyramid"], [/temple|parthenon|acropolis|greek|athens|god|معبد|یونان|آتن/, "temple"], [/castle|palace|kingdom|medieval|knight|king|queen|dragon|قلعه|کاخ|شوالیه|پادشاه|اژدها|قرون وسطی/, "castle"], [/lighthouse|فانوس|دریانورد/, "lighthouse"], [/windmill|آسیاب/, "windmill"], [/ruin|ancient|lost city|abandoned|collapse|خراب|ویران|باستان|متروک/, "ruins"], [/skyscraper|skyline|metropolis|downtown|manhattan|futur(e|istic) city|cyber|city|town square|شهر|آسمان‌?خراش|برج‌ها|آینده/, "city"], [/village|farm|hamlet|cottage|houses|روستا|مزرعه|خانه‌ها|کلبه‌ها/, "village"], [/ship|boat|pirate|galleon|voyage|sailor|کشتی|قایق|دزد دریایی|ملوان|دریانورد/, "ship"], [/camp|tent|campfire|bonfire|nomad|کمپ|چادر|آتش|کوچ/, "camp"], [/hut|cabin|shack|کلبه|کوخ/, "hut"], [/obelisk|ستون/, "obelisk"], [/watchtower|tower|برج دیده‌بانی|برج/, "tower"], [/dock|pier|port|اسکله|بندر/, "dock"]];
+  var KW_TIME = [[/midnight|night|moonlit|stars|dark|شب|نیمه.?شب|ستاره|مهتاب|تاریک/, 22.5], [/sunset|dusk|golden hour|evening|غروب|عصر|شامگاه/, 18.2], [/sunrise|dawn|daybreak|first light|طلوع|سپیده|سحر/, 6.4], [/noon|midday|ظهر/, 12.5], [/morning|صبح/, 9], [/afternoon|بعدازظهر/, 15.5]];
+  var KW_WEA = [[/thunder|storm|hurricane|tempest|lightning|طوفان|رعد|صاعقه|توفان/, "storm"], [/rain|drizzle|wet|باران|بارش/, "rain"], [/snow|blizzard|winter|برف|زمستان|کولاک/, "snow"], [/fog|mist|haze|مه|غبار/, "fog"], [/cloud|overcast|gloomy|ابری|ابر/, "cloudy"], [/sunny|clear sky|bright day|آفتابی|صاف/, "sunny"]];
+  function kwFirst(tab, t) { for (var i = 0; i < tab.length; i++) if (tab[i][0].test(t)) return tab[i][1]; return null }
+  function kwAll(tab, t) { var o = []; tab.forEach(function (p) { if (p[0].test(t) && o.indexOf(p[1]) < 0) o.push(p[1]) }); return o }
+  function hash32(t) { var h = 2166136261; t = String(t); for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) } return h >>> 0 }
+  function kwLand(text) { var t = String(text || "").toLowerCase(); return { biome: kwFirst(KW_BIOME, t), structs: kwAll(KW_STR, t), time: kwFirst(KW_TIME, t), weather: kwFirst(KW_WEA, t), close: /close.?up|portrait|detail|نزدیک|جزئیات/.test(t), aerial: /aerial|drone|bird.?s.?eye|from above|from the sky|هوایی|پهپاد|از بالا/.test(t), low: /\blow\b|from below|ground level|پایین|از پایین/.test(t) } }
+  function structsFor(kw, bio) { var l = kw.structs.slice(); if (bio === "desert" && l.indexOf("pyramid") < 0 && /egypt|pharaoh|اهرام|مصر|فرعون/.test("")) l.unshift("pyramid"); return l.slice(0, 3) }
+  var BIOME_DEFAULT_STR = { island: ["lighthouse"], alpine: ["castle"], desert: ["pyramid"], forest: ["windmill"], jungle: ["ruins"], tundra: ["camp"], canyon: ["camp"], volcano: [], alien: [], farmland: ["village", "windmill"] };
+  function landBase(prompt, js) {
+    var kw = kwLand(prompt + " " + (js && js.title || "")), jl = js && js.land || {}, bio = LBIOMES.indexOf(jl.biome) >= 0 ? jl.biome : (kw.biome || (kw.structs.indexOf("pyramid") >= 0 ? "desert" : kw.structs.indexOf("castle") >= 0 ? "alpine" : kw.structs.indexOf("lighthouse") >= 0 || kw.structs.indexOf("ship") >= 0 || kw.structs.indexOf("dock") >= 0 ? "island" : kw.structs.indexOf("city") >= 0 ? "island" : "alpine"));
+    var st = (jl.structures || []).map(function (x) { x = String(x).toLowerCase(); return LSTR.indexOf(x) >= 0 ? x : null }).filter(Boolean); if (!st.length) st = kw.structs.slice(); if (st.indexOf("lighthouse") >= 0) st = st.filter(function (x) { return x !== "tower" }); if (!st.length && !(js && js.land)) st = (BIOME_DEFAULT_STR[bio] || []).slice(0, 1); if (bio === "desert" && /egypt|pharaoh|pyramid|اهرام|مصر|فرعون/i.test(prompt) && st.indexOf("pyramid") < 0) st.unshift("pyramid");
+    return { biome: bio, structures: st.slice(0, 3), seed: (+jl.seed > 0 ? +jl.seed : hash32(prompt) % 97 + 1), weather: LWEA.indexOf(jl.weather) >= 0 ? jl.weather : kw.weather, kw: kw }
+  }
+  var SHOT_CYCLE = ["crane", "orbit", "fly", "push", "orbit", "fly", "static", "crane"], FOCUS_CYCLE = ["struct0", "peak", "coast", "struct0", "water", "struct1", "peak", "center"];
+  function landScene(s, i, n, base, prompt) {
+    var tx = [s.title, s.sub, s.image, s.text].join(" "), kw = kwLand(tx), hour = null;
+    if (typeof s.time === "number" || /^\d+(\.\d+)?$/.test(String(s.time || ""))) hour = cl(+s.time, 0, 24); else if (typeof s.time === "string") { var tm = { dawn: 6.4, sunrise: 6.4, morning: 9, day: 13, noon: 12.5, afternoon: 15.5, sunset: 18.2, dusk: 18.4, evening: 19, night: 22.5, midnight: 23.5 }[s.time.toLowerCase()]; if (tm != null) hour = tm }
+    if (hour == null) hour = kw.time != null ? kw.time : (base.kw.time != null && n < 3 ? base.kw.time : [7, 9.6, 13, 16.2, 18.1, 19.4, 21.8, 6.5][Math.min(7, Math.round(i / Math.max(1, n - 1) * 7))] );
+    var wea = LWEA.indexOf(s.weather) >= 0 ? s.weather : kw.weather; if (/(storm|rain|snow|fog|blizzard)[^.]{0,24}(ends|ended|over|passes|passed|clears|cleared|stops|stopped|dies|fades)|calm after|طوفان[^.]{0,14}(تمام|فروکش|آرام)|باران[^.]{0,14}(بند|تمام)/i.test(tx)) wea = "clear"; if (wea) base.wea = wea; else wea = base.wea || (base.anyWea ? "clear" : (base.weather || "clear")); var fo = String(s.focus || ""); var hasS = base.structures.length;
+    if (!/^(struct\d|peak|coast|water|center)$/.test(fo) || (!hasS && /^struct/.test(fo))) { fo = FOCUS_CYCLE[i % FOCUS_CYCLE.length]; if (!hasS && /^struct/.test(fo)) fo = ["peak", "coast", "water"][i % 3] ; if (hasS === 1 && fo === "struct1") fo = "struct0" }
+    var sh = LSHOT.indexOf(s.lshot || s.shot) >= 0 ? (s.lshot || s.shot) : (kw.aerial ? "fly" : kw.close ? "push" : kw.low ? "static" : SHOT_CYCLE[i % SHOT_CYCLE.length]);
+    var hr1 = hour + (sh === "crane" || sh === "fly" ? .35 : .18), seed = base.seed;
+    return { biome: LBIOMES.indexOf(s.biome) >= 0 ? s.biome : base.biome, structures: base.structures, seed: seed, t0: hour, t1: hr1, weather: wea, focus: fo, shot: sh, rev: (i === n - 1 && sh === "crane"), k: i }
+  }
+  function landKey(L) { return L.biome + "|" + L.seed + "|" + L.structures.join(",") }
 
   /* ───────────── Storyboard ───────────── */
   function str(x, n) { return String(x == null ? "" : x).replace(/\s+/g, " ").trim().slice(0, n) }
@@ -50,15 +81,24 @@
     var sc = (js && js.scenes && js.scenes.length ? js.scenes : []).slice(0, 32), want = Math.max(2, Math.round(L / 4.6));
     sc.forEach(function (s, i) {
       var bg = pick(BGS, s && s.bg, S.bg[i % S.bg.length]);
+      if (LANDSTYLES[o.style] && bg !== "world" && bg !== "image") bg = "land"; else if (bg === "land" && !LANDSTYLES[o.style]) bg = S.bg[i % S.bg.length];
       if (o.style === "world" && bg !== "world" && bg !== "image") bg = "world"; if (bg === "image" && !o.photos) bg = S.bg[i % S.bg.length];
-      out.scenes.push({ world: pick(WORLDS, s.world, "street"), shot: pick(SHOTS3, s.shot, ["crane", "dolly", "follow", "orbit", "closeup", "low", "reveal"][i % 7]), time: pick(TIMES, s.time, "day"), floors: cl(+s.floors || 60, 10, 150), actors: (s.actors || []).slice(0, 4).map(function (a) { return { who: str(a && (a.who || a.name || a), 60), act: pick(ACTS, a && (a.do || a.act), "walk") } }), d: cl(+s.d || 4.5, 2.5, 9), bg: bg, image: str(s.image, 400), title: str(s.title, 90), sub: str(s.sub, 140), tag: str(s.tag, 24), cam: pick(CAMS, s.cam, CAMS[i % 5]), tx: pick(TXS, s.tx, i % 3 === 2 ? "zoom" : "fade"), fx: pick(FXS, s.fx, "dust") });
+      out.scenes.push({ world: pick(WORLDS, s.world, "street"), shot: pick(SHOTS3, s.shot, ["crane", "dolly", "follow", "orbit", "closeup", "low", "reveal"][i % 7]), time: pick(TIMES, s.time, "day"), floors: cl(+s.floors || 60, 10, 150), actors: (s.actors || []).slice(0, 4).map(function (a) { return { who: str(a && (a.who || a.name || a), 60), act: pick(ACTS, a && (a.do || a.act), "walk") } }), d: cl(+s.d || 4.5, 2.5, 9), bg: bg, image: str(s.image, 400), title: str(s.title, 90), sub: str(s.sub, 140), text: str(s.text, 200), tag: str(s.tag, 24), cam: pick(CAMS, s.cam, CAMS[i % 5]), tx: pick(TXS, s.tx, i % 3 === 2 ? "zoom" : "fade"), fx: pick(FXS, s.fx, "dust"), _raw: s });
     });
     if (out.scenes.length < 2) return null;
+    var lb = null; out.scenes.forEach(function (q, i) { if (q.bg === "land") { if (!lb) { lb = landBase(o.prompt || out.title || "", js); lb.wea = null; lb.anyWea = out.scenes.some(function (z) { var r = z._raw || {}; return LWEA.indexOf(r.weather) >= 0 || kwLand([z.title, z.sub, r.text].join(" ")).weather }) } q.land = landScene(q._raw || {}, i, out.scenes.length, lb, o.prompt || ""); if (q.fx === "dust") q.fx = "none"; var last = i === out.scenes.length - 1; if (i === 0 && !q.title) q.title = out.title; if (i !== 0 && !last) { if (!q.sub && q.title) q.sub = q.title; q.title = "" } if (q.tag) q.tag = "" } delete q._raw });
     var tr = .8, n = out.scenes.length, sum = out.scenes.reduce(function (a, s) { return a + s.d }, 0) - tr * (n - 1), k = L / sum;
     out.scenes.forEach(function (s) { s.d = cl(s.d * k, 2.2, 12) });
     return out;
   }
+  function storyBeats(prompt, n) {
+    var parts = String(prompt || "").replace(/\s+/g, " ").split(/(?<=[.!?؟…])\s+|[\n;]+|،\s+(?=[^\s]{3,}\s+[^\s]{3,}\s+[^\s]{3,})/).map(function (x) { return x.trim() }).filter(function (x) { return x.length > 6 });
+    if (!parts.length) parts = [String(prompt || "")]; while (parts.length > n) { var k = 0, ml = 1e9; for (var i = 0; i < parts.length - 1; i++) { var l = parts[i].length + parts[i + 1].length; if (l < ml) { ml = l; k = i } } parts.splice(k, 2, parts[k] + " " + parts[k + 1]) }
+    while (parts.length < n && n < 90) { var bi = 0, bl = 0; parts.forEach(function (p, i) { if (p.length > bl) { bl = p.length; bi = i } }); var pp = parts[bi], cut = pp.lastIndexOf(" ", pp.length / 2); if (cut < 12 || pp.length < 40) break; parts.splice(bi, 1, pp.slice(0, cut), pp.slice(cut + 1)) }
+    return parts
+  }
   function fallbackScript(prompt, o) {
+    if (LANDSTYLES[o.style]) { var nn0 = Math.max(3, Math.round(o.len / 5)), sen = storyBeats(prompt, 99), nn = sen.length >= 3 ? Math.min(sen.length, 10) : nn0, beats = storyBeats(prompt, nn), sc2 = beats.map(function (b, i) { return { d: 5, bg: "land", title: i === 0 || i === beats.length - 1 ? "" : "", sub: str(b, 130), cam: CAMS[i % 5], tx: i % 3 === 2 ? "zoom" : "fade", fx: "none" } }); o.prompt = o.prompt || prompt; var sr = sanitize({ title: "", mood: (STYLES[o.style] || STYLES.cinematic).mood, scenes: sc2 }, o); if (sr) return sr }
     var S = STYLES[o.style] || STYLES.cinematic, fa = isRTL(prompt), n = Math.max(2, Math.round(o.len / 4.6)), p = str(prompt, 80);
     var gen = fa ? [["شروع", p], ["ساختن", "قدم به قدم، با دقت"], ["جزئیات", "هر لحظه معنی دارد"], ["آینده", "ایده‌ات زنده می‌شود"], ["حالا", "نوبت توست"]] : [["Begin", p], ["Make", "Step by step, with care"], ["Detail", "Every moment matters"], ["Beyond", "Your idea comes alive"], ["Now", "Your turn"]];
     var sc = []; for (var i = 0; i < n; i++) { var g = gen[Math.min(i, gen.length - 1)]; if (i === n - 1) g = gen[4]; sc.push({ d: 4.6, bg: S.bg[i % 4], title: i === 0 ? p : "*" + g[0] + "*", sub: i === 0 ? "" : g[1], tag: "", cam: CAMS[i % 5], tx: i % 3 === 2 ? "zoom" : "fade", fx: "dust" }) }
@@ -94,10 +134,16 @@
       var seen = {}, ac = actors.filter(function (a) { var k = a.who + a.do; if (seen[k] && a.who.indexOf("kid") !== 0) return false; seen[k] = 1; return true }).slice(0, 3);
       if (!ac.length && (shot === "closeup" || shot === "follow") && world === "park") ac = [{ who: "young woman", do: shot === "closeup" ? "smile" : "walk" }];
       var last = i === n - 1, ctitle = last && closing ? closing[1].trim() : ttl;
-      return { d: d, bg: "world", title: ctitle, sub: "", tag: "", cam: ["push", "drift", "panl", "pull", "panr"][i % 5], tx: ["fade", "zoom", "fade", "wipe", "fade"][i % 5], fx: world === "park" ? "dust" : "none", world: world, shot: shot || ["crane", "low", "closeup", "orbit", "follow", "reveal"][i % 6], time: world === "park" ? "dusk" : tm, floors: 60, actors: ac }
+      return { d: d, bg: "world", text: r.body, title: ctitle, sub: "", tag: "", cam: ["push", "drift", "panl", "pull", "panr"][i % 5], tx: ["fade", "zoom", "fade", "wipe", "fade"][i % 5], fx: world === "park" ? "dust" : "none", world: world, shot: shot || ["crane", "low", "closeup", "orbit", "follow", "reveal"][i % 6], time: world === "park" ? "dusk" : tm, floors: 60, actors: ac }
     });
     var tl = /title\s*[:：]\s*["“”']?([^"“”'\n.]+)/i.exec(txt);
     return { title: tl ? tl[1].trim() : "", mood: /joy|bright|warm|شاد/i.test(txt) ? "bright" : /epic|حماس/i.test(txt) ? "epic" : "calm", palette: ["#140c08", "#ff9a3c", "#ffe0a0"], scenes: scenes }
+  }
+
+  function landPrompt(o, n, S) {
+    return "You are a film director. Turn the idea into a short film storyboard that TELLS THE STORY through cinematic 3D landscape shots (real terrain, sea, sky, weather, buildings). Reply with ONE JSON object only, no prose.\n" +
+      'Schema: {"title":"short film title","mood":"calm|epic|tense|bright","land":{"biome":"' + LBIOMES.join("|") + '","structures":["' + LSTR.join("|") + '", up to 3],"seed":1-99,"weather":"' + LWEA.join("|") + '"},"scenes":[{"d":4.5,"sub":"narration line for this beat, max 14 words","time":6.5,"weather":"' + LWEA.join("|") + '","focus":"struct0|struct1|peak|coast|water|center","shot":"' + LSHOT.join("|") + '","title":"ONLY on the first and last scene: short headline, else empty","cam":"push|pull|panl|panr|drift","tx":"fade|zoom|wipe|flash"}]}\n' +
+      "How to direct: the footage must SHOW what the story says. Pick the biome and structures that the story is about (pyramids → desert + pyramid; a lighthouse keeper → island + lighthouse; a knight and a dragon → alpine + castle; a pirate voyage → island + ship + dock; a futuristic city → city; an expedition to the pole → tundra + camp). If the story has several places, keep the main one in \"land\". \"time\" is the hour of day 0-24 (6.5 = sunrise, 12 = noon, 18.2 = sunset, 22 = night) and must follow the mood arc of the story (calm sunrise → storm → golden sunset, etc.). Change weather to match each beat (rain, storm, fog, snow, clear). focus = what the camera looks at; shot: crane = rising reveal, orbit = circling, fly = travelling across the land, push = slow move in, static = low-angle hold. Vary focus, shot and time across scenes; open with a wide establishing shot and end on a strong closing image. \"sub\" is subtitle narration that describes or advances the story beat by beat (not slogans, not a repeat of the title), written in the same language as the idea. Exactly " + n + " scenes, d between 3.5 and 7 seconds. Never put big text on middle scenes.";
   }
   async function writeScript(prompt, o) {
     var n = Math.max(2, Math.round(o.len / 4.6)), S = STYLES[o.style] || STYLES.cinematic;
@@ -105,7 +151,8 @@
       'Schema: {"title":"short title","mood":"calm|epic|tense|bright","palette":["#darkbg","#accent","#highlight"],"scenes":[{"d":4.5,"bg":"world|seascape|mountains|bokeh|sky|forest|cosmos|city|ocean|aurora|grid|gradient' + (o.photos ? "|image" : "") + '","title":"headline, max 9 words; wrap ONE key word in *asterisks*","sub":"one supporting line, max 14 words","tag":"1-2 word label","cam":"push|pull|panl|panr|drift","tx":"fade|zoom|wipe|flash","fx":"dust|snow|rain|mist|embers|stars|none"' + (o.photos ? ',"image":"detailed photographic prompt, only when bg is image"' : "") + "}]}\n" +
       "For 3D scenes (bg \"world\") ALSO add: \"world\":\"street|park|manhattan|downtown|tower\",\"shot\":\"crane|dolly|orbit|low|reveal|aerial|follow|closeup\",\"time\":\"day|dusk|night\",\"floors\":60 (tower only, 10-150),\"actors\":[{\"who\":\"short description, e.g. young woman in a red coat\",\"do\":\"walk|run|talk|laugh|smile|wave|phone|dance|sit|look|idle\"}] (max 3; actors appear in worlds street and park). World park = golden-hour sunset park with big trees and grass: the best choice for portraits, people and emotional moments (closeup there gives a portrait). " + (o.castN ? "The user supplied " + o.castN + " real-person photo(s): refer to them as who:\"cast1\"" + (o.castN > 1 ? ", \"cast2\"" : "") + " in actors, use them in most scenes, in world park or street, and favour closeup, follow and orbit shots. " : "") + " Use shots follow/closeup on a street scene with an actor for human moments; crane/aerial/reveal for establishing shots; orbit for hero buildings; vary shot and time across scenes. " + (o.style === "world" ? "Every scene MUST use bg \"world\". " : "Use bg \"world\" for scenes about cities, streets, people, buildings or skylines when it fits. ") + "Rules: exactly " + n + " scenes, d between 3 and 6 seconds. A clear arc: hook → development → payoff. Prefer the PHOTOREAL backdrops whenever the subject allows (seascape = sea, sunset, travel, calm, freedom; mountains = journey, adventure, effort, nature, goals; bokeh = rainy night city, emotion, loneliness, reflection, memory; sky = clouds, time passing, hope, weather, dreams; forest = mist, nature, peace, focus). Use the others only for abstract subjects (cosmos = AI/space/ideas, city = tech/business/night, ocean = calm/travel/nature, aurora = wonder/cold/north, grid = retro/digital/music, gradient = clean/minimal). Write ALL on-screen text in the same language as the idea. Palette must suit the style: " + S.n + ". Never put the same bg in more than two scenes.";
     /* a storyboard the user already wrote ("Scene 1 (aerial shot, world park): …") is parsed locally — instant, exact, no AI call */
-    try { var loc = parseScenes(prompt, o); if (loc) { var ls = sanitize(loc, o); if (ls) return ls } } catch (e) { }
+    try { var loc = parseScenes(prompt, o); if (loc) { if (LANDSTYLES[o.style] && !/park|street|manhattan|downtown|tower|skyscraper|خیابان|پارک|شهر|برج/i.test(prompt)) { loc.scenes.forEach(function (q) { q.bg = "land"; q.sub = q.sub || str(q.text, 130) || q.title; q.title = "" }); loc.scenes[0].title = loc.title || ""; } var ls = sanitize(loc, o); if (ls) return ls } } catch (e) { }
+    if (LANDSTYLES[o.style]) sys = landPrompt(o, n, S);
     var usr = "Idea: " + prompt + "\nStyle: " + S.n + "\nTotal length: about " + o.len + " seconds.";
     for (var tries = 0; tries < 2; tries++) {
       try {
@@ -617,6 +664,16 @@
       words.forEach(function (w) { var test = cur ? cur + " " + w : w; if (g.measureText(test.replace(/\*/g, "")).width > maxW && cur) { lines.push(cur); cur = w } else cur = test }); if (cur) lines.push(cur); return lines
     }
     function drawText(g, s, lt, alpha) {
+      if (s.bg === "land") { if (s.title) drawBig(g, { title: s.title, sub: "", tag: "", d: s.d, bg: "land" }, lt, alpha); if (s.sub) drawSubtitle(g, s, lt, alpha); return }
+      drawBig(g, s, lt, alpha)
+    }
+    function drawSubtitle(g, s, lt, alpha) {
+      var w = S.w, h = S.h, U = S.U, rtl = isRTL(s.sub), por = h > w, k = Math.min(ez(seg(lt, .3, .9)), ez(seg(s.d - lt - self.tr * .35, 0, .45))); if (k <= .002) return;
+      g.save(); g.globalAlpha = (alpha == null ? 1 : alpha) * k; var fs = U * (por ? .047 : .036), maxW = w * (por ? .86 : .66); g.font = "600 " + fs + "px " + FONT; g.direction = rtl ? "rtl" : "ltr"; g.textAlign = "center"; g.textBaseline = "middle";
+      var lines = wrap(g, s.sub, maxW), lh = fs * 1.38, bh = lines.length * lh, cy = h * (por ? .86 : .88) - bh / 2 + lh / 2, grd = g.createLinearGradient(0, h - bh - U * .16, 0, h); grd.addColorStop(0, "rgba(0,0,0,0)"); grd.addColorStop(1, "rgba(0,0,0,.55)"); g.fillStyle = grd; g.fillRect(0, h - bh - U * .2, w, bh + U * .2);
+      g.shadowColor = "rgba(0,0,0,.8)"; g.shadowBlur = fs * .45; g.fillStyle = "#fff"; lines.forEach(function (ln, i) { g.fillText(ln.replace(/\*/g, ""), w / 2, cy + i * lh + (1 - k) * 8) }); g.restore()
+    }
+    function drawBig(g, s, lt, alpha) {
       if (!s.title && !s.sub) return; var w = S.w, h = S.h, U = S.U, pal = S.pal, hi = h2r(pal[2]), rtl = isRTL(s.title + s.sub), por = h > w;
       var inT = lt, outT = s.d - lt - self.tr * .35, k = Math.min(ez(seg(inT, .35, 1)), ez(seg(outT, 0, .5))); if (k <= .002 && lt > .5) return;
       g.save(); g.globalAlpha = (alpha == null ? 1 : alpha); g.direction = rtl ? "rtl" : "ltr"; g.textAlign = "center"; g.textBaseline = "alphabetic";
@@ -711,6 +768,41 @@
       stop: function () { try { master.gain.cancelScheduledValues(ac.currentTime); master.gain.setValueAtTime(0, ac.currentTime); ac.close() } catch (e) { } }
     }
   }
+
+
+  /* ───────────── 3D land backdrop (World Lab): real terrain, sea, sky, weather, architecture ───────────── */
+  var LH = null;
+  function loadWorldLib() { return new Promise(function (res) { if (W.PHR_WORLD) return res(true); var sc = D.createElement("script"); sc.src = "worldlab.js"; sc.onload = function () { res(!!W.PHR_WORLD) }; sc.onerror = function () { res(false) }; D.head.appendChild(sc); setTimeout(function () { res(!!W.PHR_WORLD) }, 9000) }) }
+  function landFree() { if (LH) { try { LH.w.destroy() } catch (e) { } try { LH.wrap.remove() } catch (e) { } LH = null } }
+  function landHost(S) {
+    if (LH && LH.sw === S.w && LH.sh === S.h && !LH.w.destroyed) return LH; landFree(); var P = W.PHR_WORLD; if (!P) return null;
+    var wrap = D.createElement("div"); wrap.style.cssText = "position:fixed;left:-99999px;top:0;width:" + S.w + "px;height:" + S.h + "px;pointer-events:none"; D.body.appendChild(wrap);
+    var w = null; try { w = P.create(wrap, { biome: "island", seed: 1, structures: [], trees: .8 }, { manual: true, fixed: true, keep: true, dpr: 1, noInput: true, quality: S.w * S.h > 700000 ? .8 : .9 }) } catch (e) { w = null }
+    if (!w) { wrap.remove(); return null } LH = { wrap: wrap, w: w, key: "", sw: S.w, sh: S.h }; return LH
+  }
+  function landCfg(L) { return { biome: L.biome, seed: L.seed, structures: L.structures.map(function (t) { return { type: t } }), trees: 1 } }
+  function shotFor(w, L) {
+    var I = w.info, st = I.structs || [], P = W.PHR_WORLD, m = /^struct(\d)/.exec(L.focus), stc = m ? st[Math.min(+m[1], st.length - 1)] : null, rnd = hash32(L.seed + ":" + L.k + ":" + L.focus), a0 = (rnd % 628) / 100;
+    var Hs = stc ? (P.STRUCT[stc.type].h || 10) * (stc.scale || 1) : (L.focus === "peak" ? 18 : 12), rad = stc ? stc.r : 55, c = w.pointOf(L.focus), sp;
+    if (L.shot === "orbit") sp = { kind: "orbit", center: L.focus, r: rad * 2.2 + 60, h0: Hs * 1.1 + 30, h1: Hs * .6 + 14, a0: a0, a1: a0 + 1.05, lookH: Hs * .4 };
+    else if (L.shot === "fly") { var d = 230, from = [clampN(c[0] + Math.cos(a0) * d, 250), clampN(c[1] + Math.sin(a0) * d, 250)]; sp = { kind: "fly", center: from, to: c, h0: 46, h1: 17 + Hs * .3, lookH: Hs * .35 } }
+    else if (L.shot === "push") sp = { kind: "push", center: L.focus, a0: a0, r0: rad * 3 + 130, r1: rad * 1.3 + 32, h0: Hs + 42, h1: Hs * .35 + 9, lookH: Hs * .45 };
+    else if (L.shot === "crane") sp = { kind: "crane", center: L.focus, a0: a0, sweep: .55, r0: rad * 1.7 + 55, r1: rad * 2.4 + 95, h0: 4, h1: Hs * 2 + 95, lookH: Hs * .4 };
+    else { var dd = rad * 1.3 + 85; sp = { kind: "static", center: [clampN(c[0] + Math.cos(a0) * dd, 255), clampN(c[1] + Math.sin(a0) * dd, 255)], target: c, h0: 2.6, h1: 4.2, lookH: Hs * .55 } }
+    if (L.rev) sp.reverse = true; sp.shake = .15; return sp
+  }
+  function clampN(v, m) { return v < -m ? -m : v > m ? m : v }
+  BD.land = {
+    real: true,
+    prep: function (S, sc) { this.sc = sc; this.L = sc.land; this.key = landKey(sc.land); this.snap = null; this.lt = -1; this.n = 0 },
+    draw: function (g, t, p, pan, S) {
+      var H = landHost(S), L = this.L; if (!H) { g.fillStyle = "#10141c"; g.fillRect(0, 0, S.w, S.h); return }
+      if (H.key !== this.key) { if (this.snap && p > .5) { g.drawImage(this.snap, 0, 0, S.w, S.h); return } H.w.rebuild(landCfg(L)); H.key = this.key }
+      var w = H.w, dt = this.lt < 0 ? .016 : cl(t - this.lt, 0, .1); this.lt = t;
+      w.setWeather(L.weather, t < .1); w.setTime(L.t0 + (L.t1 - L.t0) * p); w.renderAt(p, shotFor(w, L), dt); g.drawImage(w.canvas, 0, 0, S.w, S.h);
+      if (p > .55 && (this.n++ % 10 === 0)) { if (!this.snap) this.snap = mk(S.w >> 1, S.h >> 1); this.snap.getContext("2d").drawImage(w.canvas, 0, 0, this.snap.width, this.snap.height) }
+    }
+  };
 
   /* ───────────── Recording ───────────── */
   function pickMime() {
@@ -849,7 +941,7 @@
     var prompt = UI.prompt.trim(); if (!prompt) { UI.err = "Describe the video first."; view(); return } var pl = parseLen(prompt); if (pl) UI.len = pl;
     UI.err = ""; UI.busy = true; UI.res = null; UI.pct = 2; var cast = UI.cast.filter(function (c) { return c.an }), o = { style: cast.length ? "world" : UI.style, len: UI.len, photos: UI.photos, music: UI.music, castN: cast.length, seed: (Date.now() % 100000) | 0 };
     setStage("Writing the storyboard…", 4); view();
-    var cv, script, eng = null, hook = {}, tick = null, lt0 = performance.now();
+    var cv, script, eng = null, hook = {}, tick = null, lt0 = performance.now(); o.prompt = prompt;
     try {
       var sz0 = SIZES[UI.fmt], cv0 = D.getElementById("vs-cv"); if (cv0) { cv0.width = Math.round(sz0[0] / 2); cv0.height = Math.round(sz0[1] / 2) }
       var MSG = ["Writing the storyboard", "Choosing scenes and camera moves", "Picking colours and mood", "Almost ready to record"];
@@ -860,6 +952,7 @@
       }, 60);
       script = await writeScript(prompt, o); clearInterval(tick); tick = null; if (!UI.busy) return; if (cast.length) script.cast = cast.map(function (c) { return { an: c.an, female: c.female, jacket: c.jacket, cap: c.cap } });
       var sz = SIZES[UI.fmt]; setStage("Building the world…", 12);
+      if (script.scenes.some(function (q) { return q.bg === "land" })) { var gl2 = false; try { gl2 = !!D.createElement("canvas").getContext("webgl2") } catch (e) { } var okw = gl2 && await loadWorldLib(); if (!okw) script.scenes.forEach(function (q, i) { if (q.bg === "land") { q.bg = ["seascape", "mountains", "sky", "forest"][i % 4]; q.title = q.title || ""; } }) }
       cv = D.getElementById("vs-cv"); if (!cv) { await new Promise(function (r) { setTimeout(r, 30) }); cv = D.getElementById("vs-cv") } cv.width = sz[0]; cv.height = sz[1];
       if (UI.photos) {
         var imgs = script.scenes.filter(function (s) { return s.bg === "image" && s.image }).slice(0, 4), k = 0;
@@ -878,7 +971,7 @@
       if (r.blob) await Promise.race([libSave(rec), new Promise(function (q) { setTimeout(q, 4000) })]);
       if (false) 0;
     } catch (e) { if (tick) clearInterval(tick); UI.err = "Couldn't finish the video: " + str(e && e.message || e, 120); if (UI.cid) cardSet(UI.cid, "bad", { t: "Something went wrong while recording. Your idea is kept." }) }
-    w3free(); UI.busy = false; UI.cancel = null; view(); await Promise.race([refreshLib(), new Promise(function (q) { setTimeout(q, 3000) })]); view();
+    w3free(); landFree(); UI.busy = false; UI.cancel = null; view(); await Promise.race([refreshLib(), new Promise(function (q) { setTimeout(q, 3000) })]); view();
   }
   function parseLen(t) {
     t = String(t || "").replace(/[۰-۹]/g, function (d) { return "۰۱۲۳۴۵۶۷۸۹".indexOf(d) }).replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d) }).toLowerCase();
