@@ -969,7 +969,7 @@
       if (UI.cid) cardSet(UI.cid, 'ok', { title: rec.title, poster: r.poster });
       if (r.interrupted) UI.err = "The screen was hidden while recording, so parts of the video may be frozen. Run it again and keep the screen open.";
       if (r.blob) await Promise.race([libSave(rec), new Promise(function (q) { setTimeout(q, 4000) })]);
-      if (false) 0;
+      if (r.blob && UI.cid) persistCard(UI.cid, rec.id);
     } catch (e) { if (tick) clearInterval(tick); UI.err = "Couldn't finish the video: " + str(e && e.message || e, 120); if (UI.cid) cardSet(UI.cid, "bad", { t: "Something went wrong while recording. Your idea is kept." }) }
     w3free(); landFree(); UI.busy = false; UI.cancel = null; view(); await Promise.race([refreshLib(), new Promise(function (q) { setTimeout(q, 3000) })]); view();
   }
@@ -1011,8 +1011,9 @@
     if (!auto && !prompt) UI.cid = null; ensure(); UI.open = true; if (prompt) UI.prompt = prompt; try { if (W.closeToolsMenu) W.closeToolsMenu() } catch (e) { } await refreshLib(); view(); if (auto && prompt && !UI.busy) setTimeout(function () { make(true) }, 80)
   }
   /* chat: a compact card in the assistant bubble; the studio opens and starts at once */
-  var CARDS = {};
-  function cardHtml(clean, cid) { return '<div class="vsx-card" data-vp="' + esc(clean) + '" data-cid="' + cid + '"><div class="vt" data-vo="1"><img alt="" style="display:none"><span class="pl"></span><div class="cp"><i></i><span>Preparing…</span><u></u></div></div><div class="er"><b></b><span></span><button type="button" data-vo="1">Try again</button></div><div class="ac"><button type="button" data-vo="1">Watch</button><button type="button" data-vs="1">Save</button></div></div>' }
+  var CARDS = {}, MSGS = {};
+  function persistCard(cid, vid) { var r = MSGS[cid]; if (!r) return; try { r.msg.a = cardHtml(r.clean, cid, vid); if (typeof W.save === 'function') W.save() } catch (e) { } }
+  function cardHtml(clean, cid, vid) { return '<div class="vsx-card" data-vp="' + esc(clean) + '" data-cid="' + cid + '"' + (vid ? ' data-vid="' + vid + '"' : '') + '><div class="vt" data-vo="1"><img alt="" style="display:none"><span class="pl"></span><div class="cp"><i></i><span>Preparing…</span><u></u></div></div><div class="er"><b></b><span></span><button type="button" data-vo="1">Try again</button></div><div class="ac"><button type="button" data-vo="1">Watch</button><button type="button" data-vs="1">Save</button></div></div>' }
   function cardSet(cid, st, o) {
     D.querySelectorAll('.vsx-card[data-cid="' + cid + '"]').forEach(function (c) {
       c.classList.remove("ok", "bad"); if (st === "ok") c.classList.add("ok"); if (st === "bad") c.classList.add("bad");
@@ -1026,12 +1027,31 @@
     var clean = String(txt || "").replace(/^\/video\s*/i, "").trim(); css();
     var cid = "c" + Date.now().toString(36), html = cardHtml(clean, cid), raw = "[Video] " + clean; CARDS[cid] = 1;
     try { if (typeof W.finishTurn === "function") W.finishTurn(aiId, html, raw, chat, dispHtml, txt, idx); else { var el = D.getElementById(aiId); if (el) el.innerHTML = html } } catch (e) { var el2 = D.getElementById(aiId); if (el2) el2.innerHTML = html }
+    try { var ms = chat && chat.msgs && chat.msgs[chat.msgs.length - 1]; if (ms && ms.aRaw === raw) MSGS[cid] = { chat: chat, msg: ms, clean: clean } } catch (e) { }
     UI.cid = cid; open(clean, true);
   }
+
+  /* saved chats: a card re-opened later is restored from the library instead of staying "Preparing…" */
+  var hyBusy = 0;
+  async function hydrate() {
+    if (hyBusy) return; var cs = D.querySelectorAll(".vsx-card:not(.ok):not(.bad):not([data-hy])"); if (!cs.length) return; css(); hyBusy = 1;
+    try {
+      await refreshLib();
+      cs.forEach(function (c) {
+        var cid = c.getAttribute("data-cid"); if (CARDS[cid] && UI.busy && UI.cid === cid) return; c.setAttribute("data-hy", "1");
+        var vid = c.getAttribute("data-vid"), it = vid && UI.items.filter(function (x) { return x.id === vid })[0];
+        if (it) { c.setAttribute("data-cid", cid); cardSet(cid, "ok", { title: it.title, poster: it.poster }) }
+        else cardSet(cid, "bad", { t: "This video isn't saved on this device anymore. Tap to make it again." })
+      })
+    } catch (e) { }
+    hyBusy = 0
+  }
+  try { new MutationObserver(function () { clearTimeout(hydrate._t); hydrate._t = setTimeout(hydrate, 300) }).observe(D.body, { childList: true, subtree: true }) } catch (e) { }
   D.addEventListener("click", function (e) {
     var t = e.target.closest && e.target.closest(".vsx-card [data-vo],.vsx-card [data-vs]"); if (!t) return; var c = t.closest(".vsx-card");
     if (t.hasAttribute("data-vs")) { var r = UI.res && UI.res.cid === c.getAttribute("data-cid") ? UI.res : null; if (r) { UI.res = r; download() } else open(c.getAttribute("data-vp"), false); return }
     if (c.classList.contains("bad")) { UI.cid = c.getAttribute("data-cid"); open(c.getAttribute("data-vp"), true); return }
+    var hv = c.getAttribute("data-vid"); if (hv && c.classList.contains("ok") && !(UI.res && UI.res.id === hv)) { var hi = UI.items.filter(function (x) { return x.id === hv })[0]; if (hi && hi.blob) { UI.res = { title: hi.title, poster: hi.poster, url: URL.createObjectURL(hi.blob), blob: hi.blob, ext: hi.ext, mime: hi.mime, fresh: true, id: hi.id, cid: c.getAttribute("data-cid") }; UI.open = true; ensure(); view(); return } }
     if (UI.res && UI.res.cid === c.getAttribute("data-cid") && c.classList.contains("ok")) { UI.open = true; ensure(); view(); return }
     open(c.getAttribute("data-vp"), false)
   });
