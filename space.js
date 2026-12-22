@@ -585,7 +585,7 @@ function open(scene) {
   const top = document.createElement("div"); top.style.cssText = "position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 0;display:flex;justify-content:space-between;align-items:center;pointer-events:none";
   const title = document.createElement("div"); title.style.cssText = "letter-spacing:2.4px;text-transform:uppercase;font-size:11px;opacity:.85;text-shadow:0 1px 8px #000"; title.textContent = "Space Lab";
   const close = btn("✕", () => destroy(), "pointer-events:auto;padding:8px 13px"); top.appendChild(title); top.appendChild(close); ov.appendChild(top);
-  const prog = document.createElement("div"); prog.style.cssText = "position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);text-align:center;letter-spacing:1.6px;font-size:11px;opacity:.9;pointer-events:none;transition:opacity .6s"; prog.innerHTML = '<div style="width:150px;height:3px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden;margin:0 auto 10px"><i style="display:block;height:100%;width:0;background:linear-gradient(90deg,#8f86ff,#38e1ff);transition:width .2s"></i></div><span>FORGING WORLDS…</span>'; ov.appendChild(prog);
+  const prog = document.createElement("div"); prog.style.cssText = "position:absolute;left:50%;top:75%;transform:translate(-50%,-50%);text-align:center;letter-spacing:1.6px;font-size:11px;opacity:.9;pointer-events:none;transition:opacity .6s"; prog.innerHTML = '<div style="width:150px;height:3px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden;margin:0 auto 10px"><i style="display:block;height:100%;width:0;background:linear-gradient(90deg,#8f86ff,#38e1ff);transition:width .2s"></i></div><span>FORGING WORLDS…</span>'; ov.appendChild(prog);
   const bar = document.createElement("div"); bar.style.cssText = "position:absolute;left:0;right:0;bottom:0;padding:0 12px calc(env(safe-area-inset-bottom,0px) + 14px);display:flex;flex-direction:column;gap:9px";
   const chips = document.createElement("div"); chips.style.cssText = "display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:2px 2px"; const row = document.createElement("div"); row.style.cssText = "display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:2px 2px";
   bar.appendChild(chips); bar.appendChild(row); ov.appendChild(bar); document.body.appendChild(ov);
@@ -599,8 +599,33 @@ function open(scene) {
   const snap = btn("Save image", () => { const d = S.snapshot(); if (!d) return; const a = document.createElement("a"); a.href = d; a.download = "space-" + S.scene + ".jpg"; a.click() }); row.appendChild(snap);
   function sync() { Object.keys(tabs).forEach(k => sel(tabs[k], S.scene === k)); fillChips(); sel(cin, S.cinema) }
   S.onscene = () => { sync(); prog.style.opacity = S.ready ? 0 : 1 };
-  S.onbake = p => { prog.firstChild.firstChild.style.width = Math.round(p * 100) + "%"; if (S.ready) prog.style.opacity = 0 };
-  sync(); if (S.ready) prog.style.opacity = 0;
+  /* build reveal: blueprint wireframe + named steps while the worlds are being forged, fading into the solid render */
+  const STEPS = ["Laying out the sky", "Forging continents and oceans", "Spinning the clouds", "Lighting the atmosphere"];
+  const steps = document.createElement("div"); steps.style.cssText = "margin-top:12px;text-align:left;display:inline-block;font-size:11px;letter-spacing:.8px;line-height:1.9;text-transform:none"; prog.appendChild(steps);
+  const bp = document.createElement("canvas"); bp.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;transition:opacity .9s;opacity:0"; ov.insertBefore(bp, prog);
+  let bpOn = false, bpP = 0, bpRaf = 0;
+  function bpDraw(ts) {
+    if (S.destroyed || !bpOn) return; const dpr = Math.min(2, window.devicePixelRatio || 1), W = ov.clientWidth, H = ov.clientHeight;
+    if (bp.width !== Math.round(W * dpr)) { bp.width = Math.round(W * dpr); bp.height = Math.round(H * dpr) }
+    const c = bp.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    const t = ts / 1000, cx = W / 2, cy = H * .5, R = Math.min(W, H) * .315, a = .55 * (1 - bpP * .6); c.lineWidth = 1; c.strokeStyle = "rgba(120,200,255," + a + ")";
+    const sc = S.scene;
+    if (sc === "earth" || sc === "solar") {
+      if (sc === "earth") {
+        c.beginPath(); c.arc(cx, cy, R, 0, 7); c.stroke();
+        for (let i = -3; i <= 3; i++) { const y = i / 4 * R, rx = Math.sqrt(Math.max(0, R * R - y * y)); c.beginPath(); c.ellipse(cx, cy + y, rx, rx * .22, 0, 0, 7); c.stroke() }
+        for (let i = 0; i < 6; i++) { const ph = t * .5 + i * Math.PI / 6; c.beginPath(); c.ellipse(cx, cy, Math.abs(Math.cos(ph)) * R, R, 0, 0, 7); c.stroke() }
+      } else { for (let i = 1; i <= 8; i++) { c.beginPath(); c.ellipse(cx, cy, R * .22 * i * .55 + 8, (R * .22 * i * .55 + 8) * .38, 0, 0, 7); c.stroke(); const ang = t * (.9 - i * .08) + i; c.fillStyle = "rgba(160,220,255," + a + ")"; c.beginPath(); c.arc(cx + Math.cos(ang) * (R * .22 * i * .55 + 8), cy + Math.sin(ang) * (R * .22 * i * .55 + 8) * .38, 2.4, 0, 7); c.fill() } }
+    } else { for (let arm = 0; arm < 3; arm++) { c.beginPath(); for (let k = 0; k < 90; k++) { const r = k / 90 * R * 1.1, th = arm * 2.094 + k * .09 + t * .25; const x = cx + Math.cos(th) * r, y = cy + Math.sin(th) * r * .45; k ? c.lineTo(x, y) : c.moveTo(x, y) } c.stroke() } }
+    const sy = cy - R + ((t * .6) % 1) * R * 2; c.strokeStyle = "rgba(160,235,255," + (.55 * (1 - bpP)) + ")"; c.beginPath(); c.moveTo(cx - R * 1.15, sy); c.lineTo(cx + R * 1.15, sy); c.stroke();
+    bpRaf = requestAnimationFrame(bpDraw)
+  }
+  function bpStart() { if (bpOn) return; bpOn = true; bp.style.opacity = 1; bpRaf = requestAnimationFrame(bpDraw) }
+  function bpStop() { bpOn = false; bp.style.opacity = 0; cancelAnimationFrame(bpRaf) }
+  function stepsRender(p) { const k = Math.min(STEPS.length, Math.floor(p * STEPS.length) + (p >= 1 ? 0 : 0)); steps.innerHTML = STEPS.map((t, i) => '<div style="opacity:' + (i <= k ? 1 : .35) + '">' + (i < k || p >= 1 ? "✓ " : i === k ? "◦ " : "  ") + t + "</div>").join("") }
+  S.onscene = () => { sync(); prog.style.opacity = S.ready ? 0 : 1; if (S.ready) bpStop(); else { bpP = 0; stepsRender(0); bpStart() } };
+  S.onbake = p => { bpP = p; prog.firstChild.firstChild.style.width = Math.round(p * 100) + "%"; stepsRender(p); if (S.ready) { prog.style.opacity = 0; bpStop() } };
+  sync(); if (S.ready) prog.style.opacity = 0; else { stepsRender(0); bpStart() }
   function destroy() { try { S.destroy() } catch (e) { } ov.remove(); studio = null }
   studio = { S, destroy, el: ov }; return studio
 }

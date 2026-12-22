@@ -5066,7 +5066,7 @@ async function readSSE(resp,onDelta,onProgress,onReason){
       if(!d)continue;
       const rs=typeof d.reasoning==="string"?d.reasoning:(typeof d.reasoning_content==="string"?d.reasoning_content:"");
       if(rs){reasoning+=rs;if(onReason&&!content)onReason(reasoning)}
-      if(typeof d.content==="string"&&d.content){content+=d.content;if(content.indexOf("<|tool_call_start|>")>=0)pseudo=true;if(onDelta)onDelta(phrClean(content))}
+      if(typeof d.content==="string"&&d.content){content+=d.content;if(content.indexOf("<|tool_call_start|>")>=0)pseudo=true;if(onDelta)onDelta(phrClean(content));if(window.__auraActive&&window.__auraWaiting)try{auraStreamFeed(phrClean(content))}catch(_e){}}
       if(d.tool_calls){
         for(const t of d.tool_calls){
           const i=t.index==null?0:t.index;
@@ -5437,8 +5437,8 @@ function applyReadMore(id){
   // Wrap content in expandable div
   const wrapper=document.createElement("div");
   wrapper.className="msg-expandable collapsed";
-  wrapper.innerHTML=el.innerHTML;
-  el.innerHTML="";el.appendChild(wrapper);
+  while(el.firstChild)wrapper.appendChild(el.firstChild); // move nodes (keeps live 3D cards, canvases, listeners)
+  el.appendChild(wrapper);
   const btn=document.createElement("div");btn.className="read-more-trigger";
   btn.innerHTML=`<span class="rm-text">Show more</span><span class="read-more-arrow">▼</span>`;
   btn.onclick=e=>{
@@ -6516,7 +6516,7 @@ function auraMain(){
   if(s==="thinking")return;
   auraFails=0;auraIdle=0;auraStopRec();auraListenTurn(true);
 }
-function auraInterrupt(){auraTok++;try{speechSynthesis.cancel()}catch(e){}if(auraAudio){try{auraAudio.pause()}catch(e){}auraAudio=null}auraStopRec();auraListenTurn(true)}
+function auraInterrupt(){try{auraStreamReset()}catch(e){}auraTok++;try{speechSynthesis.cancel()}catch(e){}if(auraAudio){try{auraAudio.pause()}catch(e){}auraAudio=null}auraStopRec();auraListenTurn(true)}
 function auraStopRec(){window.__auraGen=(window.__auraGen||0)+1;if(auraRecognition){try{auraRecognition.onend=null;auraRecognition.onresult=null;auraRecognition.onerror=null;auraRecognition.abort()}catch(e){}auraRecognition=null}}
 function auraNeedTap(msg){
   if(!window.__auraActive)return;
@@ -6525,7 +6525,7 @@ function auraNeedTap(msg){
 function auraTick(){const el=document.getElementById("au-timer");if(!el)return;const t=Math.floor((Date.now()-auraT0)/1000);el.textContent=String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0")}
 function auraStyleHint(){
   const p=auraP(),m=AURA_MODES.find(x=>x.id===auraMode)||AURA_MODES[0];
-  return "\n\nLIVE VOICE CALL: your reply will be spoken aloud. Persona "+p.name+": "+p.style+" Mode: "+m.style+" Speak in the same language the user speaks. Keep it to 1-3 short spoken sentences unless the user asks for more. No markdown, lists, tables or code in the reply; refer to the screen for formulas or code.";
+  return "\n\nLIVE VOICE CALL: your reply will be spoken aloud. Persona "+p.name+": "+p.style+" Mode: "+m.style+" Speak in the same language the user speaks. Answer like a live phone call: start at once with ONE short sentence (under 12 words) that already answers or reacts, then at most 2 more short sentences unless the user asks for more. No markdown, lists, tables or code in the reply; refer to the screen for formulas or code.";
 }
 function callAura(){
   if(activePlan!=="ultimate"){openPremium();showToast("Aura Voice requires the Max plan.","error");return}
@@ -6548,19 +6548,20 @@ function auraListenTurn(fromTap){
   const gen=window.__auraGen;
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   let rec;try{rec=new SR()}catch(e){auraNeedTap("Speech recognition isn't available here.");return}
-  auraRecognition=rec;rec.continuous=false;rec.interimResults=true;rec.maxAlternatives=1;if(auraLang)rec.lang=auraLang;
+  auraRecognition=rec;rec.continuous=false;rec.interimResults=true;rec.maxAlternatives=3;let silT=0;if(auraLang)rec.lang=auraLang;
   auraState("listening");
-  let finalTxt="",err="",heard=false;
+  let finalTxt="",err="",heard=false,interimLast="";
   rec.onresult=e=>{
     let interim="";
-    for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)finalTxt+=e.results[i][0].transcript+" ";else interim+=e.results[i][0].transcript}
+    for(let i=e.resultIndex;i<e.results.length;i++){let b=e.results[i][0];for(let k=1;k<e.results[i].length;k++){if((e.results[i][k].confidence||0)>(b.confidence||0)+0.15)b=e.results[i][k]}if(e.results[i].isFinal)finalTxt+=b.transcript+" ";else interim+=b.transcript}
+    interimLast=(finalTxt+interim);clearTimeout(silT);if((finalTxt+interim).trim().length>2)silT=setTimeout(()=>{try{rec.stop()}catch(_e){}},finalTxt.trim()?650:1100);
     AU.kick=Math.min(0.7,AU.kick+0.35);heard=true;
     auraSetCaption((finalTxt+interim).trim(),"me");
   };
   rec.onerror=e=>{err=(e&&e.error)||"error"};
   rec.onend=()=>{
-    if(gen!==window.__auraGen)return;
-    const said=finalTxt.trim();
+    clearTimeout(silT);if(gen!==window.__auraGen)return;
+    const said=(finalTxt.trim()||interimLast.trim());
     if(!said){
       if(err==="not-allowed"||err==="service-not-allowed"){auraNeedTap(auraFa()?"دسترسی میکروفون و Dictation را در تنظیمات Safari و کیبورد آیفون روشن کن.":"Allow Microphone and Speech Recognition: Settings > Safari > Microphone, and Settings > General > Keyboard > Enable Dictation.");return}
       if(err==="language-not-supported"){if(auraLang){auraLang="";auraListenTurn(true)}else auraNeedTap("Voice recognition isn't available.");return}
@@ -6572,7 +6573,7 @@ function auraListenTurn(fromTap){
     try{if(window.AURA_STAGE&&AURA_STAGE.command(said)){auraSetCaption(said,"me");return}}catch(_e){}
     auraSetCaption(said,"me");auraState("thinking");auraHaptic("light");
     window.__auraTurnGotText=false;window.__auraWaiting=true;
-    const turn=window.__auraTurn=(window.__auraTurn||0)+1;
+    const turn=window.__auraTurn=(window.__auraTurn||0)+1;try{auraStreamReset();AS.tok=turn}catch(_e){}
     setTimeout(()=>{if(window.__auraActive&&window.__auraWaiting&&window.__auraTurn===turn)auraSpeak(auraFa()?"ببخشید، خیلی طول کشید. دوباره امتحان کن.":"Sorry, that took too long. Please try again.")},100000);
     uiInput.value=said;
     try{send()}catch(e){auraSpeak("Sorry, something went wrong on my end.")}
@@ -6608,25 +6609,64 @@ function auraKaraoke(text){
   const hi=ci=>{let k=words.findIndex(w=>ci>=w.s&&ci<w.e);if(k<0)k=words.findIndex(w=>w.s>=ci);if(k<0||k===cur)return;for(let i=Math.max(0,cur);i<=k;i++)words[i].el.classList.add("on");if(cur>=0)words[cur].el.classList.remove("cur");words[k].el.classList.add("cur");cur=k;const w=words[k].el;if(w.offsetTop>c.scrollTop+c.clientHeight*.6||w.offsetTop<c.scrollTop)c.scrollTo({top:Math.max(0,w.offsetTop-c.clientHeight*.4),behavior:"smooth"})};
   return{hi,done(){words.forEach(w=>{w.el.classList.add("on");w.el.classList.remove("cur")})},n:words.length,total:text.length};
 }
+/* ── Aura live voice: speak sentence-by-sentence WHILE the answer is still streaming (instant, like a call) ── */
+const AS={on:false,q:[],busy:false,done:false,idx:0,tok:0,raw:""};
+function auraStreamReset(){AS.on=false;AS.q=[];AS.busy=false;AS.done=false;AS.idx=0;AS.raw=""}
+function auraStreamFeed(text){
+  if(!window.__auraActive||!window.__auraWaiting)return;
+  if(AS.tok!==window.__auraTurn){auraStreamReset();AS.tok=window.__auraTurn}
+  const clean=auraStripForSpeech(text);
+  if(/<\|?tool_call|tool_call>/i.test(text))return;
+  let rest=clean.slice(AS.idx);
+  // a sentence is ready when we see . ! ? ؟ ۔ … or a newline AFTER at least 18 characters, followed by more text (so we never cut a number like 3.5)
+  const re=/^(.{18,}?[.!?؟۔…])(\s+)(?=\S)/;
+  let m;
+  while((m=re.exec(rest))){
+    AS.idx+=m[0].length;rest=clean.slice(AS.idx);
+    AS.on=true;auraQueue(m[1].trim());
+  }
+}
+function auraQueue(t){if(!t)return;AS.q.push(t);if(!AS.busy)auraPump()}
+function auraPump(){
+  if(!window.__auraActive)return;
+  const t=AS.q.shift();
+  if(!t){AS.busy=false;if(AS.done){const k=AS.final;AS.final=null;AS.on=false;if(k)k()}return}
+  AS.busy=true;window.__auraWaiting=false;
+  auraSay(t,()=>{auraPump()});
+}
+function auraStreamFinish(rawText){
+  // called when the whole reply is ready: speak whatever has not been spoken yet, then go back to listening
+  const clean=auraStripForSpeech(rawText).slice(0,1200);
+  const tail=clean.slice(AS.idx).trim();
+  AS.done=true;AS.final=()=>{if(window.__auraActive){AU.kick=0;auraListenTurn()}};
+  if(tail)AS.q.push(tail);
+  if(!AS.busy)auraPump();
+}
 function auraSpeak(rawText){
+  const gen=window.__auraGen;
+  if(AS.on){window.__auraTurnGotText=true;auraStreamFinish(rawText);return}
   window.__auraWaiting=false;
-  const tok=++auraTok,gen=window.__auraGen,p=auraP();
-  const spoken=auraStripForSpeech(rawText).slice(0,600)||(auraFa()?"چیزی برای اضافه کردن ندارم.":"I don't have anything to add.");
+  const spoken=auraStripForSpeech(rawText).slice(0,900)||(auraFa()?"چیزی برای اضافه کردن ندارم.":"I don't have anything to add.");
   auraLog.push({w:"ai",t:spoken});
   auraState("speaking");auraHaptic("light");
+  const tok=auraTok;
+  auraSay(spoken,()=>{if(gen!==window.__auraGen)return;if(window.__auraActive){AU.kick=0;auraListenTurn()}},true);
+}
+function auraSay(spoken,onDone,isWhole){
+  const tok=++auraTok,gen=window.__auraGen,p=auraP();
+  if(!isWhole){auraLog.push({w:"ai",t:spoken});auraState("speaking")}
   const kar=auraKaraoke(spoken);
   let moved=false,fb=0;
-  const next=()=>{if(moved||tok!==auraTok||gen!==window.__auraGen)return;moved=true;clearInterval(fb);kar.done();if(window.__auraActive){AU.kick=0;auraListenTurn()}};
+  const next=()=>{if(moved||tok!==auraTok||gen!==window.__auraGen)return;moved=true;clearInterval(fb);kar.done();onDone()};
   const lang=auraScriptLang(spoken),rate=p.tts.rate*(window.PHR_VOICE?PHR_VOICE.rate():1);
-  const estMs=Math.min(60000,3000+spoken.length*(95/rate));
+  const estMs=Math.min(60000,2000+spoken.length*(95/rate));
   const startFallback=()=>{const t0=Date.now();fb=setInterval(()=>{if(tok!==auraTok){clearInterval(fb);return}kar.hi(Math.min(spoken.length-1,Math.floor((Date.now()-t0)/estMs*spoken.length)))},120)};
   const useSystem=()=>{
     try{
       speechSynthesis.cancel();
       const utt=new SpeechSynthesisUtterance(spoken);utt.lang=lang;utt.rate=rate;utt.pitch=p.tts.pitch;
       const v=auraPickVoice(lang,p);if(v)utt.voice=v;
-      let gotBoundary=false;
-      utt.onboundary=e=>{gotBoundary=true;clearInterval(fb);AU.kick=Math.min(0.8,AU.kick+0.3);kar.hi(e.charIndex||0)};
+      utt.onboundary=e=>{clearInterval(fb);AU.kick=Math.min(0.8,AU.kick+0.3);kar.hi(e.charIndex||0)};
       utt.onend=utt.onerror=next;
       speechSynthesis.speak(utt);
       startFallback();

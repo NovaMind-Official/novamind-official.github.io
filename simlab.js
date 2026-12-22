@@ -51,6 +51,18 @@ const nm = s => String(s || "").trim(), isName = s => /^[A-Za-z_][A-Za-z0-9_]*$/
 const num = (s, d) => { const v = parseFloat(String(s).replace(/[^\d.eE+\-]/g, "")); return isFinite(v) ? v : d };
 function build(cfg) {
   const all = cfg.all || {}, S = { params: [], vars: [], eqs: [], calcs: [], T: clamp(num(cfg.map.time, 20), .05, 5000) };
+  /* second-order laws:  x'' = expr   (also  d2x/dt2 = expr)  → auto-creates the velocity variable x_v and the two first-order equations; initial velocity from  vel: x | v0  */
+  (function () {
+    const eqs = [], vars = (all.var || []).slice(), vel = {}; (all.vel || []).forEach(l => { const a = U.split(l); if (a[0]) vel[nm(a[0])] = num(a[1], 0) });
+    (all.eq || []).forEach(l => {
+      const m = String(l).match(/^\s*(?:([A-Za-z_]\w*)\s*(?:''|"|\u2033|\u2032\u2032|\u2019\u2019)|d2\s*([A-Za-z_]\w*)\s*\/\s*dt2|d\^2\s*([A-Za-z_]\w*)\s*\/\s*dt\^2)\s*=\s*(.+)$/);
+      if (!m) { eqs.push(l); return }
+      const n = m[1] || m[2] || m[3], v = n + "_v";
+      if (!vars.some(x => nm(U.split(x)[0]) === v)) vars.push(v + " | " + (vel[n] || 0) + " | " + n + " velocity");
+      eqs.push(n + "' = " + v); eqs.push(v + "' = " + m[4]);
+    });
+    all.var = vars; all.eq = eqs;
+  })();
   (all.param || []).forEach(l => { const a = U.split(l); const n = nm(a[0]); if (!isName(n)) return; const d = num(a[1], 1); let lo = num(a[2], NaN), hi = num(a[3], NaN); if (!isFinite(lo) || !isFinite(hi) || lo >= hi) { lo = d === 0 ? -1 : Math.min(0, d * 2); hi = d === 0 ? 1 : Math.max(0, d * 2); if (lo === hi) { lo = 0; hi = 1 } } S.params.push({ n, v: clamp(d, lo, hi), d, lo, hi, label: nm(a[4]) || n }) });
   (all.var || []).forEach(l => { const a = U.split(l); const n = nm(a[0]); if (!isName(n)) return; const d = num(a[1], 0), lo = num(a[2], NaN), hi = num(a[3], NaN), sl = isFinite(lo) && isFinite(hi) && lo < hi; S.vars.push({ n, v: d, d, lo: sl ? lo : 0, hi: sl ? hi : 0, slider: sl, label: nm(sl ? a[4] : (a[2] && isNaN(parseFloat(a[2])) ? a[2] : a[4])) || n }) });
   const names = new Map(); let k = 0; S.vars.forEach(v => names.set(v.n, k++)); S.params.forEach(p => names.set(p.n, k++)); S.calcs0 = []; (all.calc || []).forEach(l => { const m = String(l).match(/^\s*([A-Za-z_]\w*)\s*=\s*(.+)$/); if (m && isName(m[1]) && !names.has(m[1])) { S.calcs0.push({ n: m[1], src: m[2] }); names.set(m[1], k++) } });
@@ -178,7 +190,7 @@ const PROMPT = "```simlab — SIMULATION LAB for ANY dynamic system described by
   "time: 30   (seconds/units to simulate)\n" +
   "param: name | default | min | max | label   (a slider; use real, physically sensible ranges)\n" +
   "var: name | initial | label   (state variable; add | min | max before the label to give it a slider: var: x | 1 | -2 | 2 | position)\n" +
-  "eq: x' = expression   (FIRST-ORDER only: for second-order laws introduce velocity, e.g. eq: theta' = omega  and  eq: omega' = -(g/L)*sin(theta) - b*omega)\n" +
+  "eq: x' = expression   (first-order)  OR  eq: x'' = expression   (SECOND-ORDER, Newton-style: the app adds the velocity x_v for you, e.g. eq: theta'' = -(g/L)*sin(theta) - b*theta_v ; give the starting velocity with  vel: theta | 0 ; you can plot/phase/calc with theta_v)\n" +
   "calc: E = 0.5*m*v^2 + m*g*h   (optional derived quantity you can plot)\n" +
   "plot: x, v, E   (what to graph over time)\n" +
   "phase: x, v   (optional phase portrait of two quantities)\n" +
