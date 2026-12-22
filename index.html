@@ -5433,7 +5433,7 @@ function enableChecklists(elId,msgIndex){
 }
 function applyReadMore(id){
   const el=document.getElementById(id);
-  if(!el||el.innerText.length<380||el.querySelector("img")||el.querySelector("audio")||el.querySelector(".phr-w"))return;
+  if(!el||el.innerText.length<380||el.querySelector("img")||el.querySelector("audio")||el.querySelector(".phr-w")||el.querySelector(".phx"))return;
   // Wrap content in expandable div
   const wrapper=document.createElement("div");
   wrapper.className="msg-expandable collapsed";

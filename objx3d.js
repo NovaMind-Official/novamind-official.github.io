@@ -448,6 +448,7 @@ function mount(el, cfg, u) {
   const off = q => { const a = e * ext * .8 * q.k; return [q.dir[0] * a, q.dir[1] * a, q.dir[2] * a] };
   const visible = q => !((view === "xr" || view === "run") && q.layer === "outer");
   r.orbit({ minD: 1.2, maxD: 22, minP: -.1, maxP: 1.45, free: true, onTap: (sx, sy) => {
+    if (building) { endBuild(); return }
     const ray = r.ray(sx, sy); let best = -1, bt = 1e9;
     parts.forEach((q, i) => { if (!visible(q)) return; if (view === "cut" && q.layer === "outer" && q.shape !== "box") return; const o = off(q), cc = [q.c[0] + o[0], q.c[1] + o[1], q.c[2] + o[2]], t = rayBox(ray.o, ray.d, cc, q.h); if (t >= 0 && t < bt) { bt = t; best = i } });
     if (tour >= 0) { stopTour(); view = "exp" } pick(best === sel ? -1 : best)
@@ -458,9 +459,15 @@ function mount(el, cfg, u) {
     const m = { c: q.col, rough: q.mat.rough, metal: q.mat.metal, a: a, rim: .1 };
     if (q.mat.glow) m.em = q.col.map(x => x * q.mat.glow * (view === "run" ? 1.2 + .8 * Math.sin(clock * 5 + i) : 1.6));
     if (!visible(q)) return;
+    let ghost = false;
+    if (building) {
+      const f = (bt - q.bt) / FLY;
+      if (f <= 0) { if (bt < q.gt) return; ghost = true; m.c = [.35, .6, 1]; m.em = [.08, .2, .42]; m.a = .07 + .16 * Math.max(0, 1 - (bt - q.gt) / .45); m.metal = 0; m.rough = .8; m.rim = .9 }
+      else if (f < 1) { const k = 1 - Math.pow(1 - f, 3), lift = (1 - k) * ext * .22; p = [p[0] + q.dir[0] * lift, p[1] + Math.abs(q.dir[1]) * lift + lift * .6, p[2] + q.dir[2] * lift]; m.a = Math.min(a, .25 + .75 * k); m.em = [.1 * (1 - k), .24 * (1 - k), .5 * (1 - k)] }
+    }
     if (view === "cut" && q.layer === "outer") { if (q.shape === "box" && !q.rot) { s = [s[0] / 2, s[1], s[2]]; p = [p[0] - s[0] / 2, p[1], p[2]] } else { m.a = Math.min(a, .2) } m.rs = false }
     if ((view === "xr" || view === "run") && q.layer === "inner") m.rim = .3;
-    if (sel === i) { const k = .5 + .25 * Math.sin(performance.now() / 260); m.em = (m.em || [0, 0, 0]).map((x, j) => x + [.55, .38, .06][j] * k) }
+    if (ghost) { } else if (sel === i) { const k = .5 + .25 * Math.sin(performance.now() / 260); m.em = (m.em || [0, 0, 0]).map((x, j) => x + [.55, .38, .06][j] * k) }
     else if (sel >= 0) { m.a = Math.min(m.a, .5) }
     let g, mat4;
     if (q.m) { g = q.m.geo; mat4 = M.trs(p, q.rot, S) }
@@ -473,12 +480,41 @@ function mount(el, cfg, u) {
     if (q.anim && (view === "run" || tour >= 0)) mat4 = M.mul(mat4, M.RY(clock * q.anim));
     r.draw(g, mat4, m)
   }
-  showInfo(); setView("exp");
+  /* ── staged build: ghost sketch → core → mechanisms → outer shell ── */
+  const FA = /[\u0600-\u06ff]/.test(title + " " + (parts[0].name || "")) || /^fa/i.test(document.documentElement.lang || "");
+  const STEPS = FA ? ["طرح سایه‌ای", "ساخت هسته", "نصب سازوکار داخلی", "بستن پوسته"] : ["Sketching the blueprint", "Building the core", "Fitting the mechanisms", "Closing the shell"];
+  const TS = 1.7, DUR = 6.6, FLY = .55;
+  { const groups = ["core", "inner", "outer"].map(n => parts.filter(q => q.layer === n).sort((a, b) => a.c[1] - b.c[1]));
+    const total = parts.length || 1; let at = TS;
+    groups.forEach((g, gi) => { const span = (DUR - TS - FLY) * g.length / total; g.forEach((q, k) => { q.bt = at + span * k / g.length; q.bs = gi + 1 }); at += span });
+    parts.forEach(q => { if (q.bt == null) { q.bt = TS; q.bs = 2 } q.gt = Math.max(0, Math.min(1, q.c[1] / (H || 1))) * (TS - .45) }); }
+  let bt = 0, building = true, step = -1;
+  const hud = document.createElement("div");
+  hud.style.cssText = "position:absolute;left:10px;right:10px;top:10px;padding:9px 12px;border-radius:12px;background:rgba(8,14,26,.82);border:1px solid rgba(110,170,255,.35);color:#dbe9ff;font:600 12px 'Inter Tight','Vazirmatn',sans-serif;pointer-events:none;z-index:2";
+  hud.dir = FA ? "rtl" : "ltr";
+  hud.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><span data-s></span><span data-n style="opacity:.7"></span></div><div style="height:3px;border-radius:3px;background:rgba(255,255,255,.14);margin-top:7px;overflow:hidden"><i data-b style="display:block;height:100%;width:0;background:#6eaaff"></i></div>`;
+  const hS = hud.querySelector("[data-s]"), hN = hud.querySelector("[data-n]"), hB = hud.querySelector("[data-b]");
+  vEl.style.position = "relative"; vEl.appendChild(hud);
+  function endBuild() { if (!building) return; building = false; bt = DUR; hud.remove(); t0 = .2; }
+  function startBuild() { setView("exp"); pick(-1); building = true; bt = 0; step = -1; e = 0; vEl.appendChild(hud); r.cam.d = ext * 2.15; r.cam.t = [0, H * .45, 0] }
+  function buildStep(dt) {
+    bt += dt; if (bt >= DUR) { endBuild(); return }
+    let n = 0, st = 0; parts.forEach(q => { if (bt >= q.bt) { n++; st = Math.max(st, q.bs) } });
+    if (st !== step) { step = st; hS.textContent = (step + 1) + "/4 · " + STEPS[step] }
+    hN.textContent = n + " / " + parts.length; hB.style.width = (100 * bt / DUR).toFixed(1) + "%";
+  }
+  setView("exp");
+  modesEl.addEventListener("click", ev => { if (ev.target !== bb) endBuild() }, true);
+  chips.addEventListener("click", () => endBuild(), true);
+  amt.addEventListener("input", () => endBuild());
+  const bb = mkB("build", FA ? "ساخت دوباره" : "Rebuild", () => startBuild());
+  showInfo(); r.cam.d = ext * 2.15;
   u.loop(el, (dt, t) => {
     if (!vEl.offsetParent) return; t0 += dt; clock += dt;
-    if (t0 < .7) e = 0; else e += (eT - e) * Math.min(1, dt * 3.2);
+    if (building) { const b = vEl.getBoundingClientRect(); if (b.bottom > 60 && b.top < innerHeight - 60) buildStep(Math.min(dt, .05)); t0 = 0 }
+    if (building || t0 < .7) e = 0; else e += (eT - e) * Math.min(1, dt * 3.2);
     if (tour >= 0) { tourT += dt; if (tourT > 2.6) { tourT = 0; tour++; if (tour >= parts.length) { stopTour(); setView("run"); sel = -1; pick(-1) } else stepTour() } if (tour >= 0) r.cam.yaw += dt * .25 }
-    const kk = Math.min(1, dt * 2.2); if (dT && (r.idle() || tour >= 0)) { r.cam.d += (dT - r.cam.d) * kk; const tt = r.cam.tT; if (tt) r.cam.t = r.cam.t.map((x, j) => x + (tt[j] - x) * kk) }
+    const kk = Math.min(1, dt * 2.2); if (!building && dT && (r.idle() || tour >= 0)) { r.cam.d += (dT - r.cam.d) * kk; const tt = r.cam.tT; if (tt) r.cam.t = r.cam.t.map((x, j) => x + (tt[j] - x) * kk) }
     if (yawT != null) { let d = yawT - r.cam.yaw; r.cam.yaw += d * Math.min(1, dt * 3) } else if (spin && r.idle() && sel < 0 && tour < 0) r.cam.yaw += dt * .22;
     r.begin();
     r.ground(30, [.07, .075, .095], { rough: .5 });
