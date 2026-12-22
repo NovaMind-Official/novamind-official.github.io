@@ -102,6 +102,7 @@ if(!window.DOMPurify){window.DOMPurify={sanitize:function(h){return String(h).re
 <script src="objx3d.js" defer></script>
 <script src="dicelab.js" defer></script>
 <script src="lens.js" defer></script>
+<script src="livecam.js" defer></script>
 <script src="space.js" defer></script>
 <script src="simlab.js" defer></script>
 <script src="ui2.js" defer></script>
@@ -2446,6 +2447,10 @@ body.light-theme #mm-scrim{background:rgba(60,45,10,.14)}
         <i class="tt-ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="15" r="1"/><circle cx="12" cy="12" r="1"/></svg></i>
         <span class="tt-n">Dice lab</span><small class="tt-s">Which face lands?</small>
       </div>
+      <div class="tool-tile" style="--tile-color:#3ddc97" onclick="openLiveCam()">
+        <i class="tt-ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="M15 10l6-3v10l-6-3"/><circle cx="9" cy="12" r="2"/></svg></i>
+        <span class="tt-n">Live camera</span><small class="tt-s">Show it, ask out loud</small>
+      </div>
       <div class="tool-tile" style="--tile-color:#8f86ff" onclick="openLens()">
         <i class="tt-ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></i>
         <span class="tt-n">Lens</span><small class="tt-s">Point, snap, understand</small>
@@ -3900,7 +3905,7 @@ function updateLongMemory(userText){
 function getLongMemoryPrompt(userText){
   const aura=(window.__auraActive&&typeof auraStyleHint==="function")?auraStyleHint():"";
   const ag=(window.PHR_AGENT?PHR_AGENT.prompt(userText||window.__lastUserText||""):"");
-  try{return LIFE.promptFor(userText||window.__lastUserText||"")+aura+ag}catch(e){return aura+ag}
+  const lv=window.PHR_LIVECAM?PHR_LIVECAM.hint():"";try{return LIFE.promptFor(userText||window.__lastUserText||"")+aura+ag+lv}catch(e){return aura+ag+lv}
 }
 
 // ═══ ROLLING IN-CHAT MEMORY: keeps token cost bounded on long conversations ═══
@@ -5066,7 +5071,7 @@ async function readSSE(resp,onDelta,onProgress,onReason){
       if(!d)continue;
       const rs=typeof d.reasoning==="string"?d.reasoning:(typeof d.reasoning_content==="string"?d.reasoning_content:"");
       if(rs){reasoning+=rs;if(onReason&&!content)onReason(reasoning)}
-      if(typeof d.content==="string"&&d.content){content+=d.content;if(content.indexOf("<|tool_call_start|>")>=0)pseudo=true;if(onDelta)onDelta(phrClean(content));if(window.__auraActive&&window.__auraWaiting)try{auraStreamFeed(phrClean(content))}catch(_e){}}
+      if(typeof d.content==="string"&&d.content){content+=d.content;if(content.indexOf("<|tool_call_start|>")>=0)pseudo=true;if(onDelta)onDelta(phrClean(content));if(window.PHR_LIVECAM&&PHR_LIVECAM.active)PHR_LIVECAM.delta(phrClean(content));if(window.__auraActive&&window.__auraWaiting)try{auraStreamFeed(phrClean(content))}catch(_e){}}
       if(d.tool_calls){
         for(const t of d.tool_calls){
           const i=t.index==null?0:t.index;
@@ -6894,6 +6899,7 @@ function showToast(msg,type=""){const c=document.getElementById("toast-container
     var origFinish=window.finishTurn;
     window.finishTurn=function(aiId,htmlContent,rawContent){
       var r=origFinish.apply(this,arguments);
+      if(window.PHR_LIVECAM)PHR_LIVECAM.done(rawContent);
       if(window.__auraActive&&window.__auraWaiting){window.__auraTurnGotText=true;try{auraSpeak(rawContent)}catch(e){}}
       return r;
     };
@@ -6904,6 +6910,7 @@ function showToast(msg,type=""){const c=document.getElementById("toast-container
       var origErr=window.showInlineError;
       window.showInlineError=function(){
         var r=origErr.apply(this,arguments);
+        if(window.PHR_LIVECAM)PHR_LIVECAM.fail();
         if(window.__auraActive&&window.__auraWaiting){try{auraSpeak("Sorry, I couldn't get a response. Please try again.")}catch(e){}}
         return r;
       };
