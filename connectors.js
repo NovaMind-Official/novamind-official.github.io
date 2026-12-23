@@ -133,14 +133,26 @@ function open() {
   document.body.appendChild(ov); ov.querySelector("[data-x]").addEventListener("click", close); paint();
 }
 
-/* ── entry in the account page ── */
+/* ── entry in the account page ──
+   acct3.js builds the visible hub (#x4) and hides the older list, so the row has to live in #x4.
+   The older list is only a fallback for when acct3.js did not load. */
+const PLUG = 'viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+const PATH = '<path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 01-12 0zM12 17v4"/>';
 function addRow(tries) {
   const list = document.querySelector("#ac2-hub .ac2-list");
-  if (!list) { if (tries < 60) setTimeout(() => addRow(tries + 1), 250); return }
-  if (document.getElementById("ac2-con")) return;
-  const b = el("button", "ac2-row"); b.type = "button"; b.id = "ac2-con";
-  b.innerHTML = '<span class="ac2-ic" style="background:linear-gradient(145deg,#2fbf9b,#12604d)"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 01-12 0zM12 17v4"/></svg></span>Connectors';
-  b.addEventListener("click", open); list.appendChild(b);
+  if (list && !document.getElementById("ac2-con")) {
+    const b = el("button", "ac2-row"); b.type = "button"; b.id = "ac2-con";
+    b.innerHTML = '<span class="ac2-ic" style="background:linear-gradient(145deg,#2fbf9b,#12604d)"><svg ' + PLUG + ' stroke="#fff">' + PATH + '</svg></span>Connectors';
+    b.addEventListener("click", open); list.appendChild(b);
+  }
+  const hub = document.getElementById("x4");
+  if (hub && !document.getElementById("x4-con")) {
+    const g = el("div", "x4-g"); g.dataset.g = "con";
+    g.innerHTML = '<div class="x4-gt">Connectors</div><div class="x4-l"><button type="button" class="x4-r" id="x4-con" data-id="connectors"><svg ' + PLUG + ' stroke="currentColor">' + PATH + '</svg><span class="n">Connectors · Gmail</span><span class="v"></span><svg class="c" ' + PLUG + ' stroke="currentColor"><path d="M9 6l6 6-6 6"/></svg></button></div>';
+    g.querySelector("#x4-con").addEventListener("click", open);
+    hub.insertBefore(g, hub.querySelector(".x4-g")); // first group, right under the search box
+  }
+  if (!document.getElementById("x4-con") && tries < 160) setTimeout(() => addRow(tries + 1), 250);
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && ov) paint() });
 window.PHR_CONNECT = { open, close };
