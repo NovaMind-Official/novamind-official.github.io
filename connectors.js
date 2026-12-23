@@ -5,9 +5,10 @@
 "use strict";
 if (window.PHR_CONNECT) return;
 const TK = "phr_gmail_token", ST = "phr_gmail_state";
-const SCOPES = "https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.settings.basic";
+const SCOPES = "https://www.googleapis.com/auth/gmail.readonly"; // read-only: all this panel does is show the inbox
+const STATE_MS = 10 * 60 * 1000;
 const API = "https://gmail.googleapis.com/gmail/v1/users/me/";
-let ov = null, lastError = "";
+let ov = null, lastError = "", expiry = 0;
 
 /* ── OAuth return: runs before the app's own sign-in handler and consumes only our own redirect ── */
 let returned = false;
@@ -17,25 +18,41 @@ let returned = false;
   if (state.indexOf("gmail.") !== 0) return;
   history.replaceState(null, "", location.pathname + location.search);
   returned = true;
-  let ok = false; try { ok = localStorage.getItem(ST) === state; localStorage.removeItem(ST) } catch (e) { }
-  if (!ok) { lastError = "The sign-in reply did not match this request. Please try again."; return }
+  // state is single-use, must match exactly and be fresh (CSRF protection)
+  let saved = null; try { saved = JSON.parse(localStorage.getItem(ST) || "null"); localStorage.removeItem(ST) } catch (e) { }
+  if (!saved || saved.s !== state || !(Date.now() - saved.at < STATE_MS)) { lastError = "The sign-in reply did not match this request. Please try again."; return }
+  forget();
   if (p.get("error")) { lastError = p.get("error") === "access_denied" ? "Access was not granted. If Google said the app is being tested, add your email under Test users in Google Cloud." : "Google returned: " + p.get("error"); return }
-  const t = p.get("access_token"); if (!t) return;
-  try { sessionStorage.setItem(TK, JSON.stringify({ t, exp: Date.now() + (Number(p.get("expires_in")) || 3600) * 1000, scope: p.get("scope") || "" })) } catch (e) { lastError = "This browser blocked session storage." }
+  const t = p.get("access_token"), life = Number(p.get("expires_in")), scope = p.get("scope") || "";
+  if (!t || !(life > 0)) { lastError = "Google did not return a usable token. Please try again."; return }
+  if (scope.split(" ").indexOf(SCOPES) < 0) { lastError = "Gmail permission was not granted. Connect again and tick the box."; return }
+  try { sessionStorage.setItem(TK, JSON.stringify({ t, exp: Date.now() + life * 1000, scope })) } catch (e) { lastError = "This browser blocked session storage." }
 })();
 
-function token() { try { const v = JSON.parse(sessionStorage.getItem(TK) || "null"); return v && v.exp > Date.now() + 30000 ? v : null } catch (e) { return null } }
+function stored() { try { return JSON.parse(sessionStorage.getItem(TK) || "null") } catch (e) { return null } }
+function token() {
+  const v = stored(); if (!v) return null;
+  if (v.t && v.exp > Date.now() + 30000) return v;
+  forget(); lastError = "The connection expired. Connect again."; return null;
+}
 function forget() { try { sessionStorage.removeItem(TK) } catch (e) { } }
 function connect() {
-  const state = "gmail." + Math.random().toString(36).slice(2) + Date.now().toString(36);
-  try { localStorage.setItem(ST, state) } catch (e) { }
-  const p = new URLSearchParams({ client_id: GOOGLE_CLIENT_ID, redirect_uri: REDIRECT_URI, response_type: "token", scope: SCOPES, state, include_granted_scopes: "true", prompt: "consent" });
+  let state;
+  try {
+    state = "gmail." + Array.from(crypto.getRandomValues(new Uint8Array(32)), x => x.toString(16).padStart(2, "0")).join("");
+    localStorage.setItem(ST, JSON.stringify({ s: state, at: Date.now() }));
+  } catch (e) { lastError = "This browser blocked storage, so a safe sign-in is not possible."; return paint() }
+  // implicit flow: a Google "Web application" client cannot exchange a code without a secret, and this site has no server
+  const p = new URLSearchParams({ client_id: GOOGLE_CLIENT_ID, redirect_uri: REDIRECT_URI, response_type: "token", scope: SCOPES, state });
   location.href = "https://accounts.google.com/o/oauth2/v2/auth?" + p.toString();
 }
 async function disconnect() {
-  const v = token(); forget();
-  if (v) { try { await fetch("https://oauth2.googleapis.com/revoke", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "token=" + encodeURIComponent(v.t) }) } catch (e) { } }
-  lastError = ""; paint();
+  const v = stored(); forget(); lastError = "";
+  if (v && v.t) {
+    let ok = false; try { ok = (await fetch("https://oauth2.googleapis.com/revoke", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "token=" + encodeURIComponent(v.t) })).ok } catch (e) { }
+    if (!ok) lastError = "Disconnected here, but Google did not confirm. You can remove access at myaccount.google.com/permissions.";
+  }
+  paint();
 }
 async function api(path) {
   const v = token(); if (!v) throw new Error("The connection expired. Connect again.");
@@ -79,7 +96,8 @@ body.light-theme #phr-con .m{border-color:#14110d14}
 const MAIL = '<svg width="26" height="20" viewBox="0 0 26 20" fill="none"><rect x="1.2" y="1.2" width="23.6" height="17.6" rx="3" stroke="#d93025" stroke-width="2.4"/><path d="M2.5 3.5L13 11.5 23.5 3.5" stroke="#d93025" stroke-width="2.4" stroke-linejoin="round"/></svg>';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e };
 function paint() {
-  if (!ov) return; const on = !!token(), q = s => ov.querySelector(s);
+  if (!ov) return; run++; clearTimeout(expiry); const v = token(), on = !!v, q = s => ov.querySelector(s);
+  if (on) expiry = setTimeout(paint, v.exp - Date.now() - 29000); // the moment it expires, stop showing "Active"
   q("[data-s]").textContent = on ? "Connected · testing…" : "Not connected"; q("[data-s]").className = "s" + (on ? " on" : "");
   const b = q("[data-b]"); b.textContent = "";
   const add = (label, cls, fn) => { const x = el("button", cls, label); x.type = "button"; x.addEventListener("click", fn); b.appendChild(x) };
@@ -93,7 +111,8 @@ async function test() {
   try {
     const me = await api("profile"), list = await api("messages?maxResults=5&labelIds=INBOX");
     const msgs = await Promise.all((list.messages || []).map(m => api("messages/" + encodeURIComponent(m.id) + "?format=metadata&metadataHeaders=From&metadataHeaders=Subject")));
-    if (!ov || id !== run || !token()) return;
+    if (!ov || id !== run) return;
+    if (!token()) return paint();
     s.textContent = "Active ✓ " + me.emailAddress; s.className = "s on"; l.textContent = "";
     l.appendChild(el("div", "s", msgs.length ? "Latest in your inbox:" : "Connected. Your inbox is empty."));
     msgs.forEach(m => { const h = n => ((m.payload && m.payload.headers) || []).find(x => x.name.toLowerCase() === n)?.value || "", d = el("div", "m"); d.appendChild(el("b", "", h("subject") || "(no subject)")); d.appendChild(el("span", "", h("from"))); l.appendChild(d) });
@@ -103,7 +122,7 @@ async function test() {
     s.textContent = "Connected, but the test failed"; s.className = "s"; showError(lastError);
   }
 }
-function close() { run++; if (ov) { ov.remove(); ov = null } }
+function close() { run++; clearTimeout(expiry); if (ov) { ov.remove(); ov = null } }
 function open() {
   close();
   if (!document.getElementById("phr-con-css")) { const s = el("style"); s.id = "phr-con-css"; s.textContent = CSS; document.head.appendChild(s) }
@@ -123,6 +142,7 @@ function addRow(tries) {
   b.innerHTML = '<span class="ac2-ic" style="background:linear-gradient(145deg,#2fbf9b,#12604d)"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 01-12 0zM12 17v4"/></svg></span>Connectors';
   b.addEventListener("click", open); list.appendChild(b);
 }
+document.addEventListener("visibilitychange", () => { if (!document.hidden && ov) paint() });
 window.PHR_CONNECT = { open, close };
 function start() { addRow(0); if (returned) setTimeout(open, 700) }
 if (document.readyState === "complete") start(); else addEventListener("load", start);
