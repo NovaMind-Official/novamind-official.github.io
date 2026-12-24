@@ -1,6 +1,6 @@
 /* Phraortes — Living Drawing (alive.js)
    Draw a character on paper (or with a finger), and it climbs out of the page: it walks, dances, waves, jumps and talks.
-   Cut-out and animation run on the device. The drawing is sent to the AI only if the user taps "Talk".
+   Cut-out and animation run on the device. The drawing and the chat are sent to the AI only if the user taps "Talk".
    Public: window.openAlive(), window.PHR_ALIVE */
 (function () {
   "use strict";
@@ -17,7 +17,8 @@
     "#phr-al h2{margin:0;font:700 34px/1.15 'Playfair Display',Georgia,serif}#phr-al .home p{margin:0 0 12px;opacity:.7;max-width:320px}" +
     "#phr-al .home button{width:100%;max-width:320px;padding:16px}#phr-al .home small{opacity:.55;margin-top:6px}" +
     "#phr-al .bar{position:absolute;z-index:4;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 14px);display:flex;flex-direction:column;gap:9px;padding:0 12px}" +
-    "#phr-al .row{display:flex;gap:7px;justify-content:center;flex-wrap:wrap}" +
+    "#phr-al .row{display:flex;gap:7px;justify-content:center;flex-wrap:wrap}#phr-al .chat:empty{display:none}#phr-al .chat{flex-wrap:nowrap}" +
+    "#phr-al .chat input{flex:1;min-width:0;max-width:340px;font:16px -apple-system,system-ui,'Vazirmatn',sans-serif;border:0;border-radius:99px;padding:11px 16px;background:#fff;color:#15121f;outline:0;-webkit-user-select:text;user-select:text}" +
     "#phr-al .say{position:absolute;z-index:3;left:24px;right:24px;top:calc(env(safe-area-inset-top) + 66px);margin:auto;max-width:360px;background:#fff;color:#15121f;border-radius:20px;padding:13px 17px;text-align:center;font-weight:600;unicode-bidi:plaintext;box-shadow:0 10px 30px rgba(0,0,0,.25)}" +
     "#phr-al .pad{position:absolute;inset:0;background:#fff}#phr-al .pad canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}" +
     "#phr-al .pad .tools{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 14px);display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;padding:0 10px}" +
@@ -175,28 +176,92 @@
       var own = new Uint8Array(n); l.px.forEach(function (q) { own[q] = 1; body[q] = 0 });
       var reach = near(own, w, h, half + 2), R = half * 2.5; // a little overlap at the joint hides the seam
       for (var i = 0; i < n; i++) if (core[i] && reach[i] && Math.hypot(i % w - l.x, ((i / w) | 0) - l.y) < R) own[i] = 1;
+      var x0 = w, y0 = h, x1 = 0, y1 = 0, tip = 0;
+      for (i = 0; i < n; i++) if (own[i]) { var X = i % w, Y = (i / w) | 0, far = Math.hypot(X - l.x, Y - l.y); x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); if (far > tip) { tip = far; l.ux = (X - l.x) / far; l.uy = (Y - l.y) / far } }
+      l.len = tip || 1; l.box = [Math.max(0, x0 - 1), Math.max(0, y0 - 1), Math.min(w, x1 + 2), Math.min(h, y1 + 2)];
       l.img = sprite(own); delete l.px;
     });
     return { core: sprite(body), limbs: limbs };
   }
+  /* Movement is never set directly: every joint follows its target on a soft spring, so poses flow into each other. */
+  var JOINTS = ["legL", "legR", "kneeL", "kneeR", "armL", "armR", "elbL", "elbR", "head", "lean", "sq", "lift"];
   function pose(act, t) {
-    var p = { leg: 0, ph: 0, armL: 0, armR: 0, head: Math.sin(t * 1.6) * .04, lift: 0, sq: Math.sin(t * 2.4) * .012, lean: 0 };
-    if (act === "walk") { p.ph = t * 7; p.leg = .42; p.armL = Math.sin(t * 7) * .35; p.armR = -Math.sin(t * 7) * .35; p.lift = Math.abs(Math.sin(t * 7)) * .035; p.lean = Math.sin(t * 7) * .03 }
-    else if (act === "dance") { p.ph = t * 8; p.leg = .3; p.armL = .55 + Math.sin(t * 8) * .55; p.armR = .55 - Math.sin(t * 8) * .55; p.lean = Math.sin(t * 4) * .16; p.head = Math.sin(t * 8) * .12; p.sq = Math.sin(t * 8) * .06; p.lift = Math.abs(Math.sin(t * 4)) * .05 }
-    else if (act === "wave") { p.armR = 1.05 + Math.sin(t * 9) * .4; p.head = .1 + Math.sin(t * 3) * .04 }
+    var p = {}; JOINTS.forEach(function (k) { p[k] = 0 });
+    var br = Math.sin(t * 2.1);
+    p.sq = br * .012; p.head = Math.sin(t * .9) * .035; p.lean = Math.sin(t * .55) * .018;
+    p.armL = Math.sin(t * 2.1 + .6) * .05; p.armR = Math.sin(t * 2.1) * .05; p.elbL = Math.sin(t * 1.3) * .06; p.elbR = Math.sin(t * 1.1 + 2) * .06;
+    if (act === "walk") {
+      var w = Math.sin(t * 6.2), c = Math.cos(t * 6.2);
+      p.legL = w * .34; p.legR = -w * .34; p.kneeL = Math.max(0, c) * .5; p.kneeR = -Math.max(0, -c) * .5;
+      p.armL = -w * .26; p.armR = w * .26; p.elbL = .15; p.elbR = .15; p.lift = Math.abs(c) * .026; p.lean = w * .022; p.head = c * .03;
+    } else if (act === "dance") {
+      var a = Math.sin(t * 5), b = Math.sin(t * 10);
+      p.armL = .42 + a * .5; p.armR = .42 - a * .5; p.elbL = .35 + b * .3; p.elbR = .35 - b * .3;
+      p.legL = a * .16; p.legR = a * .16; p.kneeL = Math.max(0, a) * .45; p.kneeR = -Math.max(0, -a) * .45;
+      p.lean = a * .12; p.head = -a * .13; p.sq = b * .04; p.lift = Math.abs(a) * .045;
+    } else if (act === "wave") { p.armR = 1 + Math.sin(t * 3) * .08; p.elbR = .25 + Math.sin(t * 9) * .55; p.head = .11; p.lean = .03 }
     return p;
   }
-  function puppet(g, t) {
-    var img = S.cut.img, p = pose(S.act, t), rig = S.parts;
-    rig.limbs.forEach(function (l) {
-      var a = 0, up = 0;
-      if (l.type === "arm") a = -l.side * (l.side < 0 ? p.armL : p.armR);
-      else if (l.type === "leg") { a = l.side * Math.sin(p.ph) * p.leg * .8; up = Math.max(0, l.side * Math.sin(p.ph)) * img.height * .03 * (p.leg ? 1 : 0) }
-      else a = Math.sin(t * 3 + l.side) * .08 + p.head * .6;
-      g.save(); g.translate(l.x, l.y - up); g.rotate(a); g.drawImage(l.img, -l.x, -l.y); g.restore();
-    });
-    g.drawImage(rig.core, 0, 0);
+  function mood(p, t) { // listening, thinking and talking are laid over whatever the body is doing
+    if (S.mood === "listen") { p.head = .13; p.lean += .035; p.sq -= .018 }
+    else if (S.mood === "think") { p.head = -.14 + Math.sin(t * 1.4) * .03; p.armR = .45; p.elbR = 1.15 }
+    else if (S.mood === "speak") {
+      var e = Math.min(1, .45 + S.beat), syl = Math.abs(Math.sin(t * 8.3) * Math.sin(t * 3.1 + 1));
+      p.head += Math.sin(t * 4.6) * .06 * e; p.sq += syl * .03 * e; p.lift += syl * .008;
+      p.armR = .28 + Math.sin(t * 2.3) * .3; p.elbR = .4 + Math.sin(t * 3.7) * .32; p.armL = .1 + Math.sin(t * 1.9 + 2) * .14; p.lean += Math.sin(t * 1.7) * .025;
+    } else if (S.act === "idle") { // small things living creatures do when nobody asks them to
+      if (t > S.next) { S.next = t + 3.5 + Math.random() * 4; S.fidget = { at: t, kind: (Math.random() * 4) | 0, d: Math.random() < .5 ? -1 : 1 } }
+      var f = S.fidget, q = f ? (t - f.at) / 1.6 : 1;
+      if (q < 1) { var k = Math.sin(q * Math.PI);
+        if (f.kind === 0) p.head += f.d * .16 * k; else if (f.kind === 1) { p.lean += f.d * .06 * k; p.head -= f.d * .05 * k }
+        else if (f.kind === 2) { p.armR += .45 * k; p.elbR += .6 * k } else { p.sq += Math.sin(q * Math.PI * 2) * .05; p.lift += Math.max(0, Math.sin(q * Math.PI * 2 - 1)) * .03 } }
+    }
     return p;
+  }
+  function follow(target, dt) {
+    var c = S.cur, v = S.vel;
+    for (var n = 0; n < 3; n++) JOINTS.forEach(function (k) { var h = dt / 3; v[k] += ((target[k] - c[k]) * 190 - v[k] * 19) * h; c[k] += v[k] * h });
+    return c;
+  }
+  function tri(g, img, s, d) {
+    var mx = (d[0][0] + d[1][0] + d[2][0]) / 3, my = (d[0][1] + d[1][1] + d[2][1]) / 3;
+    g.save(); g.beginPath();
+    for (var i = 0; i < 3; i++) { var dx = d[i][0] - mx, dy = d[i][1] - my, l = Math.hypot(dx, dy) || 1, X = d[i][0] + dx / l * .7, Y = d[i][1] + dy / l * .7; i ? g.lineTo(X, Y) : g.moveTo(X, Y) }
+    g.closePath(); g.clip();
+    var u0 = s[0][0], v0 = s[0][1], u1 = s[1][0] - u0, v1 = s[1][1] - v0, u2 = s[2][0] - u0, v2 = s[2][1] - v0, den = u1 * v2 - u2 * v1;
+    var x1 = d[1][0] - d[0][0], y1 = d[1][1] - d[0][1], x2 = d[2][0] - d[0][0], y2 = d[2][1] - d[0][1];
+    var a = (x1 * v2 - x2 * v1) / den, b = (y1 * v2 - y2 * v1) / den, c = (x2 * u1 - x1 * u2) / den, e = (y2 * u1 - y1 * u2) / den;
+    g.transform(a, b, c, e, d[0][0] - a * u0 - c * v0, d[0][1] - b * u0 - e * v0);
+    var bx = Math.max(0, Math.min(s[0][0], s[1][0], s[2][0]) - 2), by = Math.max(0, Math.min(s[0][1], s[1][1], s[2][1]) - 2);
+    var bw = Math.min(img.width - bx, Math.abs(u1) + Math.abs(u2) + 4), bh = Math.min(img.height - by, Math.abs(v1) + Math.abs(v2) + 4);
+    g.drawImage(img, bx, by, bw, bh, bx, by, bw, bh);
+    g.restore();
+  }
+  function warp(g, img, box, cols, rows, move) { // draw a picture through a bendable grid
+    var sx = [], dx = [], i, j, cw = (box[2] - box[0]) / cols, ch = (box[3] - box[1]) / rows;
+    for (j = 0; j <= rows; j++) for (i = 0; i <= cols; i++) { var x = box[0] + i * cw, y = box[1] + j * ch; sx.push([x, y]); dx.push(move(x, y)) }
+    for (j = 0; j < rows; j++) for (i = 0; i < cols; i++) {
+      var a = j * (cols + 1) + i, b = a + 1, c = a + cols + 1, e = c + 1;
+      tri(g, img, [sx[a], sx[b], sx[c]], [dx[a], dx[b], dx[c]]); tri(g, img, [sx[b], sx[e], sx[c]], [dx[b], dx[e], dx[c]]);
+    }
+  }
+  function turn(x, y, cx, cy, a) { var s = Math.sin(a), k = Math.cos(a); return [cx + (x - cx) * k - (y - cy) * s, cy + (x - cx) * s + (y - cy) * k] }
+  function puppet(g, t, p) {
+    var img = S.cut.img, iw = img.width, ih = img.height, rig = S.parts;
+    rig.limbs.forEach(function (l) {
+      var left = l.side < 0, a = 0, bend = 0;
+      if (l.type === "arm") { a = -l.side * (left ? p.armL : p.armR); bend = -l.side * (left ? p.elbL : p.elbR) }
+      else if (l.type === "leg") { a = left ? p.legL : p.legR; bend = left ? p.kneeL : p.kneeR }
+      else { a = p.head * .9 + Math.sin(t * 3 + l.side) * .05; bend = -p.head * 1.4 }
+      var mid = turn(l.x + l.ux * l.len * .5, l.y + l.uy * l.len * .5, l.x, l.y, a);
+      warp(g, l.img, l.box, 4, 7, function (x, y) {
+        var d = ((x - l.x) * l.ux + (y - l.y) * l.uy) / l.len, v = turn(x, y, l.x, l.y, a * ss(-.02, .14, d));
+        return turn(v[0], v[1], mid[0], mid[1], bend * ss(.34, .68, d));
+      });
+    });
+    var neck = ih * .42, mx = S.cut.cx * iw;
+    if (rig.limbs.length) warp(g, rig.core, [0, 0, iw, ih], 7, 10, function (x, y) { return turn(x, y, mx, neck, p.head * (1 - ss(ih * .3, ih * .52, y))) });
+    else warp(g, rig.core, [0, 0, iw, ih], 7, 10, function (x, y) { var k = 1 - y / ih; return [x + Math.sin(t * 3 + k * 3) * iw * .012 * k + p.head * k * k * iw * .25, y] });
   }
 
   /* ───────── the stage ───────── */
@@ -227,12 +292,12 @@
     if (!S || !S.cut) return;
     raf = requestAnimationFrame(frame);
     var w = cv.width, h = cv.height, t = now / 1000, dt = Math.min(.05, t - (S.last || t)); S.last = t;
-    var img = S.cut.img, fit = Math.min(w * .7 / img.width, h * .4 / img.height), floor = h * .77;
+    var img = S.cut.img, fit = Math.min(w * .7 / img.width, h * .4 / img.height), floor = h * (S.chat ? .68 : .77);
     var intro = Math.min(1, (t - S.born) / 2.4);
     stage(cx, w, h, t);
-    if (S.act === "walk") { S.x += S.dir * dt * .22; if (S.x > .8) S.dir = -1; if (S.x < .2) S.dir = 1 } else S.x += (.5 - S.x) * dt * 2;
+    if (S.act === "walk") { S.x += S.dir * dt * .22; if (S.x > .68) S.dir = -1; if (S.x < .32) S.dir = 1 } else S.x += (.5 - S.x) * dt * 2;
     var jt = t - S.jump, jy = jt >= 0 && jt < .8 ? Math.sin(jt / .8 * Math.PI) * h * .17 : 0;
-    var p = pose(S.act, t), X = S.x * w, Y = floor - jy - p.lift * h * .4, sc = fit, flip = S.act === "walk" ? S.dir : 1;
+    S.beat = Math.max(0, S.beat - dt * 4); var p = follow(mood(pose(S.act, t), t), dt), X = S.x * w, Y = floor - jy - p.lift * h * .4, sc = fit, flip = S.act === "walk" ? S.dir : 1;
 
     if (intro < 1 && S.photo) { // first the real page, then the character steps out of it
       var ph = S.photo, ps = Math.min(w / ph.width, h / ph.height), ox = (w - ph.width * ps) / 2, oy = (h - ph.height * ps) / 2;
@@ -245,7 +310,7 @@
     }
     cx.save(); cx.translate(X, Y); cx.rotate(p.lean); cx.scale(sc * flip * (1 - p.sq), sc * (1 + p.sq)); cx.translate(-S.cut.cx * img.width, -img.height);
     if (cx.shadowBlur > 0) cx.drawImage(img, 0, 0); // one clean glow behind, not one per mesh triangle
-    cx.shadowBlur = 0; puppet(cx, t); cx.restore(); cx.shadowBlur = 0; // restore() brings the intro glow back
+    cx.shadowBlur = 0; puppet(cx, t, p); cx.restore(); cx.shadowBlur = 0; // restore() brings the intro glow back
     S.hit = { x: X, y: Y - img.height * sc / 2, rx: img.width * sc / 2, ry: img.height * sc / 2 };
 
     S.fx = S.fx.filter(function (f) { f.l -= dt; f.vy += h * .9 * dt; f.x += f.vx * dt; f.y += f.vy * dt; cx.fillStyle = f.c; cx.fillRect(f.x, f.y, w * .012, w * .02); return f.l > 0 });
@@ -253,22 +318,43 @@
     cx.fillText((S.name ? S.name + "  ·  " : "") + "made alive by Phraortes", w / 2, h * .05);
   }
 
-  /* ───────── talking ───────── */
+  /* ───────── a real conversation ───────── */
+  var rec = null;
+  function hush() {
+    if (S) { clearTimeout(S.st); if (S.mood === "speak") S.mood = "" }
+    try { speechSynthesis.cancel() } catch (e) { } try { W.PHR_VOICE && W.PHR_VOICE.stop() } catch (e) { }
+  }
   function speak(text) {
-    try {
-      var u = new SpeechSynthesisUtterance(text), fa = /[\u0600-\u06FF]/.test(text);
-      var v = speechSynthesis.getVoices().filter(function (v) { return v.lang.toLowerCase().indexOf(fa ? "fa" : "en") === 0 })[0];
-      if (fa && !v) return; // no Persian voice on this device: the bubble is enough
-      if (v) u.voice = v; u.lang = fa ? "fa-IR" : "en-US"; u.pitch = 1.5; u.rate = 1.05; speechSynthesis.cancel(); speechSynthesis.speak(u);
-    } catch (e) { }
+    hush(); var me = S, fa = /[\u0600-\u06FF]/.test(text); me.mood = "speak";
+    function done() { if (S === me && me.mood === "speak") { me.mood = ""; clearTimeout(me.st) } }
+    me.st = setTimeout(done, Math.min(15000, 900 + text.length * 75)); // the body keeps talking even if no voice exists
+    function device() {
+      try {
+        var v = speechSynthesis.getVoices().filter(function (v) { return v.lang.toLowerCase().indexOf(fa ? "fa" : "en") === 0 })[0];
+        if (fa && !v) return;
+        var u = new SpeechSynthesisUtterance(text); if (v) u.voice = v; u.lang = fa ? "fa-IR" : "en-US"; u.pitch = 1.35; u.rate = 1.02;
+        u.onboundary = function () { me.beat = .6 }; u.onend = done; speechSynthesis.speak(u);
+      } catch (e) { }
+    }
+    var P = W.PHR_VOICE, soft = !fa && P && P.catalogue().filter(function (v) { return v.sp === "stella" })[0];
+    if (!soft) return device();
+    Promise.resolve(P.fetch(text, { voice: soft, loud: true })).then(function (a) {
+      if (S !== me || me.mood !== "speak") return; if (!a) return device();
+      clearTimeout(me.st); me.st = setTimeout(done, 20000); P.play(a, done);
+    }, device);
   }
-  function bubble(text) {
+  function bubble(text, stay) {
     var b = ov.querySelector(".say"); if (!b) { b = el("div", "say"); ov.appendChild(b) }
-    b.textContent = text; clearTimeout(S.bt); S.bt = setTimeout(function () { b.remove() }, 9000);
+    b.textContent = text; clearTimeout(S.bt); if (!stay) S.bt = setTimeout(function () { b.remove() }, Math.max(9000, text.length * 110));
   }
-  async function ask(prompt) {
+  function picture() {
     var flat = mk(S.cut.img.width, S.cut.img.height), g = flat.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, flat.width, flat.height); g.drawImage(S.cut.img, 0, 0);
-    var messages = [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: flat.toDataURL("image/jpeg", .85) } }] }];
+    return flat.toDataURL("image/jpeg", .85);
+  }
+  async function ask(hist) {
+    var fa = S.lang === "fa";
+    var sys = "You ARE the hand-drawn character in the picture, which has just come alive and is chatting with the person who made it. Keep one name and personality for the whole chat. Speak in first person, warm, curious and playful, like a real friend: react to what they actually said, and sometimes ask them something back. Answer " + (fa ? "in natural spoken Persian (Farsi)" : "in the language of their last message") + ", in at most two short sentences. Child-friendly. Plain spoken words only: no emojis, markdown or stage directions. If asked whether you are real, say honestly that you are a drawing brought to life by an AI.";
+    var messages = [{ role: "system", content: sys }, { role: "user", content: [{ type: "text", text: "This is you. Say hello, tell me your name and mention one real detail of how you look." }, { type: "image_url", image_url: { url: S.pic || (S.pic = picture()) } }] }].concat(hist.slice(-12));
     var models = ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3.5-super-vl:free", "openrouter/free"];
     for (var i = 0; i < models.length; i++) {
       try {
@@ -277,20 +363,43 @@
         var r = await fetch(OR_GATEWAY_URL, { method: "POST", headers: head, signal: ctl.signal, body: JSON.stringify({ model: models[i], messages: messages }) });
         var d = await r.json(); clearTimeout(to);
         var out = d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
-        if (out) return String(out).replace(/<think>[\s\S]*?<\/think>/g, "").replace(/[*#`"]/g, "").trim().slice(0, 220);
+        out = String(out || "").replace(/<think>[\s\S]*?<\/think>/g, "").replace(/[*#`"_]/g, "").trim().slice(0, 300);
+        if (out) return out;
       } catch (e) { }
     }
     return "";
   }
-  async function talk(btn) {
-    if (S.busy) return; S.busy = true; btn.textContent = "Thinking…"; var me = S;
-    try { speechSynthesis.speak(new SpeechSynthesisUtterance(" ")) } catch (e) { } // unlock speech inside the tap (iOS)
-    var lang = S.lang === "fa" ? "Persian (Farsi)" : "English";
-    var text = await ask("This is a hand drawing that has just come alive. You ARE this character. In " + lang + ", say hello in first person in at most two short, playful sentences: invent your name and mention one real detail you can see in the drawing. Child-friendly. Reply with the words only.");
-    if (S !== me || !ov) return;
-    S.busy = false; btn.textContent = "Talk";
-    if (!text) return bubble("I can't find my voice right now. Try again.");
-    bubble(text); speak(text); S.act = "wave"; mark(); setTimeout(function () { if (S === me && S.act === "wave") { S.act = "idle"; mark() } }, 4000);
+  function unlock() { try { speechSynthesis.speak(new SpeechSynthesisUtterance(" ")) } catch (e) { } } // iOS only speaks if asked inside a tap
+  async function send(text) {
+    var me = S; if (!me || me.busy) return;
+    if (text !== null) { text = String(text || "").trim(); if (!text) return }
+    me.busy = true; hush(); me.act = "idle"; mark(); me.mood = "think"; bubble("…", true);
+    if (text !== null) me.hist.push({ role: "user", content: text });
+    var out = await ask(me.hist); if (S !== me || !ov) return; me.busy = false;
+    if (!out) { me.mood = ""; if (text !== null) me.hist.pop(); return bubble(me.lang === "fa" ? "صدایت را نشنیدم، دوباره بگو." : "I lost you for a moment. Say that again?") }
+    me.hist.push({ role: "assistant", content: out }); bubble(out); speak(out);
+  }
+  function listen(b) {
+    var SR = W.SpeechRecognition || W.webkitSpeechRecognition;
+    if (!SR) return bubble("Voice input isn't available here. Type instead.");
+    if (rec) return void rec.stop();
+    unlock(); hush(); var me = S, heard = ""; rec = new SR(); rec.lang = me.lang === "fa" ? "fa-IR" : "en-US"; rec.interimResults = true;
+    rec.onresult = function (e) { heard = Array.from(e.results).map(function (r) { return r[0].transcript }).join(""); if (S === me) bubble(heard, true) };
+    rec.onerror = function (e) { if (S === me && e.error !== "no-speech" && e.error !== "aborted") bubble("The mic didn't work. Type instead.") };
+    rec.onend = function () { rec = null; b.classList.remove("on"); if (S !== me) return; if (me.mood === "listen") me.mood = ""; if (heard) send(heard) };
+    me.mood = "listen"; b.classList.add("on"); try { rec.start() } catch (e) { rec = null; me.mood = ""; b.classList.remove("on") }
+  }
+  function talk(btn) {
+    S.chat = !S.chat; btn.classList.toggle("on", S.chat);
+    var row = ov.querySelector("[data-chat]");
+    if (!S.chat) { row.textContent = ""; hush(); if (rec) rec.stop(); return }
+    var mic = el("button", "", "🎤"), box = el("input"), go = el("button", "go", "➤"); mic.type = go.type = "button"; mic.setAttribute("aria-label", "Speak"); go.setAttribute("aria-label", "Send");
+    box.placeholder = S.lang === "fa" ? "چیزی به من بگو…" : "Say something to me…"; box.dir = "auto"; box.enterKeyHint = "send";
+    function push() { var t = box.value; if (!t.trim()) return; box.value = ""; unlock(); send(t) }
+    mic.onclick = function () { hap(); listen(mic) }; go.onclick = function () { hap(); push() };
+    box.onkeydown = function (e) { if (e.key === "Enter") push() };
+    row.appendChild(mic); row.appendChild(box); row.appendChild(go);
+    unlock(); if (!S.hist.length) send(null);
   }
 
   /* ───────── video for sharing ───────── */
@@ -319,7 +428,7 @@
 
   /* ───────── screens ───────── */
   function mark() { ov.querySelectorAll("[data-act]").forEach(function (b) { b.classList.toggle("on", b.dataset.act === S.act) }) }
-  function clear() { cancelAnimationFrame(raf); if (S) { clearInterval(S.tick); clearTimeout(S.bt); if (S.rec && S.rec.state !== "inactive") { var r = S.rec; S.rec = null; r.onstop = null; r.stop() } } try { speechSynthesis.cancel() } catch (e) { } if (ov) ov.innerHTML = '<button type="button" class="x" aria-label="Close">✕</button>'; if (ov) ov.querySelector(".x").onclick = close }
+  function clear() { cancelAnimationFrame(raf); if (S) { clearInterval(S.tick); clearTimeout(S.bt); clearTimeout(S.st); if (rec) { rec.onend = null; try { rec.abort() } catch (e) { } rec = null } try { W.PHR_VOICE && W.PHR_VOICE.stop() } catch (e) { } if (S.rec && S.rec.state !== "inactive") { var r = S.rec; S.rec = null; r.onstop = null; r.stop() } } try { speechSynthesis.cancel() } catch (e) { } if (ov) ov.innerHTML = '<button type="button" class="x" aria-label="Close">✕</button>'; if (ov) ov.querySelector(".x").onclick = close }
   function close() { clear(); if (ov) ov.remove(); ov = null; S = null }
 
   function home(msg) {
@@ -348,8 +457,9 @@
     clear();
     cv = el("canvas", "st"); var dpr = Math.min(2, W.devicePixelRatio || 1); ov.insertBefore(cv, ov.firstChild);
     cv.width = Math.round(cv.clientWidth * dpr); cv.height = Math.round(cv.clientHeight * dpr); cx = cv.getContext("2d");
-    S = { photo: photo, cut: cut, parts: makeParts(cut.img), act: "idle", x: .5, dir: 1, jump: -9, born: performance.now() / 1000, theme: "night", fx: [], lang: "fa", name: "" };
-    var bar = el("div", "bar", '<div class="row" data-extra></div><div class="row" data-a></div><div class="row" data-b></div>');
+    S = { photo: photo, cut: cut, parts: makeParts(cut.img), cur: {}, vel: {}, next: 0, beat: 0, mood: "", hist: [], chat: false, act: "idle", x: .5, dir: 1, jump: -9, born: performance.now() / 1000, theme: "night", fx: [], lang: "fa", name: "" };
+    JOINTS.forEach(function (k) { S.cur[k] = 0; S.vel[k] = 0 });
+    var bar = el("div", "bar", '<div class="row" data-extra></div><div class="row chat" data-chat></div><div class="row" data-a></div><div class="row" data-b></div>');
     var add = function (row, label, fn) { var b = el("button", "", label); b.type = "button"; b.onclick = function () { hap(); fn(b) }; bar.querySelector(row).appendChild(b); return b };
     [["walk", "Walk"], ["dance", "Dance"], ["wave", "Wave"], ["jump", "Jump"]].forEach(function (a) {
       var b = add("[data-a]", a[1], function () {
@@ -358,7 +468,7 @@
       }); if (a[0] !== "jump") b.dataset.act = a[0];
     });
     add("[data-b]", "Talk", talk);
-    add("[data-b]", "فا", function (b) { S.lang = S.lang === "fa" ? "en" : "fa"; b.textContent = S.lang === "fa" ? "فا" : "EN" });
+    add("[data-b]", "فا", function (b) { S.lang = S.lang === "fa" ? "en" : "fa"; b.textContent = S.lang === "fa" ? "فا" : "EN"; var i = ov.querySelector("[data-chat] input"); if (i) i.placeholder = S.lang === "fa" ? "چیزی به من بگو…" : "Say something to me…" });
     add("[data-b]", "Scene", function () { S.theme = S.theme === "night" ? "day" : S.theme === "day" ? "paper" : "night" });
     add("[data-b]", "Record video", record);
     add("[data-b]", "New", function () { home() });
@@ -367,6 +477,7 @@
       if (q && Math.abs(x - q.x) < q.rx && Math.abs(y - q.y) < q.ry) { S.jump = performance.now() / 1000; confetti(cv.width, cv.height); hap() }
     });
     ov.appendChild(bar);
+    var vv = W.visualViewport; if (vv) vv.onresize = function () { var k = Math.max(0, W.innerHeight - vv.height - vv.offsetTop); bar.style.transform = k > 80 ? "translateY(" + -k + "px)" : "" };
     raf = requestAnimationFrame(frame);
   }
   function pad() {
