@@ -7,14 +7,15 @@
   var LS = function (k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v) } catch (e) { } return null };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] }) }
   var cat = "", q = "", built = false, tiles = [];
-  var DEF = ["Create image", "Live camera", "Deep Research", "Lens"], fav;
+  var DEF = ["Living drawing", "Magic hand", "Treasure hunt", "Call the King"], fav;
   try { fav = JSON.parse(LS(KEY)) } catch (e) { } if (!Array.isArray(fav)) fav = DEF.slice();
+  if (!LS("phr_tm_new1")) { LS("phr_tm_new1", "1"); fav = DEF.slice(); LS(KEY, JSON.stringify(fav)) }
 
   function svg(d, w) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (w || 1.7) + '" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>" }
   /* id, english, persian, icon, tool names. A tool not listed here lands in "Work". */
   var CATS = [
-    ["make", "Create", "ساخت", svg('<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>'), ["Create image", "Image Studio", "Make video", "Video Studio", "Doc Studio", "3D inside", "Canvas", "Templates"]],
-    ["see", "Camera & labs", "دوربین و آزمایشگاه", svg('<rect x="3" y="7" width="18" height="13" rx="4"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8.5 7l1.5-3h4l1.5 3"/>'), ["Live camera", "Lens", "Photo Solve", "Sim lab", "Space lab", "Dice lab"]],
+    ["make", "Create", "ساخت", svg('<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>'), ["Living drawing", "Call the King", "Create image", "Image Studio", "Make video", "Video Studio", "Doc Studio", "3D inside", "Canvas", "Templates"]],
+    ["see", "Camera & labs", "دوربین و آزمایشگاه", svg('<rect x="3" y="7" width="18" height="13" rx="4"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8.5 7l1.5-3h4l1.5 3"/>'), ["Treasure hunt", "Magic hand", "Live camera", "Lens", "Photo Solve", "Sim lab", "Space lab", "Dice lab"]],
     ["study", "Study", "درس", svg('<path d="M2 9l10-5 10 5-10 5zM6 11.5V17c3.5 2.5 8.500 2.500 12 0v-5.500"/>'), ["Exam Mode", "Daily Challenge", "Lab Report", "Review", "Focus Timer", "Study Together"]],
     ["work", "Work", "کار", svg('<rect x="3" y="8" width="18" height="12" rx="3"/><path d="M9 8V5h6v3M3 13h18"/>'), ["Deep Research", "Analyze Data", "Projects", "Tasks", "Build", "Agent Studio", "Agent Pro", "Live Dashboard", "Workspace"]],
     ["me", "My assistant", "دستیار من", svg('<circle cx="12" cy="8" r="3.500"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/>'), ["Memory", "My Assistants", "Search & Backup", "Siri Links"]]
