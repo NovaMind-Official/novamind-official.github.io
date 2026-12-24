@@ -110,7 +110,7 @@
     for (y = 0; y < bh; y++) for (x = 0; x < bw; x++) {
       var s = (y + box.y0) * w + x + box.x0; if (!keep[lab[s]]) continue;
       var t = ((y + 4) * (bw + 8) + x + 4) * 4;
-      if (ink[s]) { im.data[t] = d[s * 4] * .92; im.data[t + 1] = d[s * 4 + 1] * .92; im.data[t + 2] = d[s * 4 + 2] * .92 }
+      if (ink[s] || gray[s] <= thr || sat[s] > medSat + .1) { im.data[t] = d[s * 4] * .92; im.data[t + 1] = d[s * 4 + 1] * .92; im.data[t + 2] = d[s * 4 + 2] * .92 }
       else { im.data[t] = Math.min(255, d[s * 4] * .35 + 170); im.data[t + 1] = Math.min(255, d[s * 4 + 1] * .35 + 170); im.data[t + 2] = Math.min(255, d[s * 4 + 2] * .35 + 168) }
       im.data[t + 3] = 255;
       if (y > bh * .35 && y < bh * .75) { sumx += x + 4; cnt++ }
@@ -119,15 +119,65 @@
     return { img: out, cx: cnt ? sumx / cnt / (bw + 8) : .5, box: { x: box.x0 - 4, y: box.y0 - 4, w: bw + 8, h: bh + 8 } };
   }
 
-  /* ───────── puppet: a soft mesh bent like arms, legs and head ───────── */
-  var COLS = 14, ROWS = 18;
-  function makeCells(img) {
-    var g = img.getContext("2d"), list = [], cw = img.width / COLS, ch = img.height / ROWS;
-    for (var j = 0; j < ROWS; j++) for (var i = 0; i < COLS; i++) {
-      var d = g.getImageData(Math.floor(i * cw), Math.floor(j * ch), Math.ceil(cw), Math.ceil(ch)).data;
-      for (var k = 3; k < d.length; k += 4) if (d[k] > 10) { list.push([i, j]); break }
+  /* ───────── puppet: thin limbs are cut off the body and swung on their own joints ───────── */
+  function dist(mask, w, h) { // distance from every pixel to the nearest pixel where mask is 0 (chamfer)
+    var d = new Float32Array(w * h), x, y, i;
+    for (i = 0; i < w * h; i++) d[i] = mask[i] ? 1e6 : 0;
+    function low(i, j, c) { if (d[j] + c < d[i]) d[i] = d[j] + c }
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { i = y * w + x; if (x) low(i, i - 1, 1); if (y) { low(i, i - w, 1); if (x) low(i, i - w - 1, 1.414); if (x < w - 1) low(i, i - w + 1, 1.414) } }
+    for (y = h - 1; y >= 0; y--) for (x = w - 1; x >= 0; x--) { i = y * w + x; if (x < w - 1) low(i, i + 1, 1); if (y < h - 1) { low(i, i + w, 1); if (x < w - 1) low(i, i + w + 1, 1.414); if (x) low(i, i + w - 1, 1.414) } }
+    return d;
+  }
+  function near(set, w, h, r) { var inv = new Uint8Array(w * h), i; for (i = 0; i < w * h; i++) inv[i] = set[i] ? 0 : 1; var d = dist(inv, w, h), o = new Uint8Array(w * h); for (i = 0; i < w * h; i++) o[i] = d[i] <= r ? 1 : 0; return o }
+  function makeParts(img) {
+    var w = img.width, h = img.height, n = w * h, src = img.getContext("2d").getImageData(0, 0, w, h).data, mask = new Uint8Array(n), i, x, y, total = 0;
+    for (i = 0; i < n; i++) if (src[i * 4 + 3] > 10) { mask[i] = 1; total++ }
+    var d = dist(mask, w, h), ridge = [];
+    for (y = 1; y < h - 1; y++) for (x = 1; x < w - 1; x++) { i = y * w + x; if (mask[i] && d[i] >= d[i - 1] && d[i] >= d[i + 1] && d[i] >= d[i - w] && d[i] >= d[i + w]) ridge.push(d[i]) }
+    ridge.sort(function (a, b) { return a - b });
+    var half = ridge.length ? ridge[ridge.length >> 1] : 4, r = Math.max(half * 1.7, Math.min(w, h) * .03);
+    var deep = new Uint8Array(n); for (i = 0; i < n; i++) deep[i] = d[i] > r ? 1 : 0;
+    var core = near(deep, w, h, r + 1.5), cx0 = w, cy0 = h, cx1 = 0, cy1 = 0, cn = 0;
+    for (i = 0; i < n; i++) { if (!mask[i]) core[i] = 0; if (core[i]) { x = i % w; y = (i / w) | 0; cn++; cx0 = Math.min(cx0, x); cx1 = Math.max(cx1, x); cy0 = Math.min(cy0, y); cy1 = Math.max(cy1, y) } }
+    var lab = new Int32Array(n), size = [0], top = 0;
+    for (i = 0; i < n; i++) {
+      if (!core[i] || lab[i]) continue;
+      var id = size.length, q0 = [i], m = 0; lab[i] = id;
+      while (q0.length) { var a0 = q0.pop(), ax = a0 % w; m++; [ax ? a0 - 1 : -1, ax < w - 1 ? a0 + 1 : -1, a0 - w, a0 + w].forEach(function (k) { if (k >= 0 && k < n && core[k] && !lab[k]) { lab[k] = id; q0.push(k) } }) }
+      size.push(m); top = Math.max(top, m);
     }
-    return list;
+    var sumX = 0; cx0 = w; cy0 = h; cx1 = 0; cy1 = 0; cn = 0;
+    for (i = 0; i < n; i++) { if (!core[i]) continue; if (size[lab[i]] < top * .35) { core[i] = 0; continue } x = i % w; y = (i / w) | 0; cn++; sumX += x; cx0 = Math.min(cx0, x); cx1 = Math.max(cx1, x); cy0 = Math.min(cy0, y); cy1 = Math.max(cy1, y) }
+    var whole = { core: img, limbs: [] };
+    if (cn < total * .25) return whole; // nothing solid to hang limbs on: keep the drawing in one piece
+    var seen = new Uint8Array(n), limbs = [], body = new Uint8Array(mask), midX = sumX / cn, chh = cy1 - cy0;
+    for (var s0 = 0; s0 < n; s0++) {
+      if (!mask[s0] || core[s0] || seen[s0]) continue;
+      var stack = [s0], px = [], jx = 0, jy = 0, jn = 0, sx = 0, sy = 0; seen[s0] = 1;
+      while (stack.length) {
+        var q = stack.pop(); x = q % w; y = (q / w) | 0; px.push(q); sx += x; sy += y; var touch = false;
+        for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+          var X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; var k = Y * w + X;
+          if (core[k]) touch = true; else if (mask[k] && !seen[k]) { seen[k] = 1; stack.push(k) }
+        }
+        if (touch) { jx += x; jy += y; jn++ }
+      }
+      if (!jn || px.length < Math.max(total * .008, half * half * 8)) continue;
+      jx /= jn; jy /= jn; sx /= px.length; sy /= px.length;
+      var far = 0; px.forEach(function (q) { far = Math.max(far, Math.hypot(q % w - jx, ((q / w) | 0) - jy)) });
+      if (far < half * 6) continue;
+      var type = jy > cy0 + chh * .82 && sy > jy ? "leg" : sy < cy0 && jy < cy0 + chh * .25 ? "feeler" : Math.abs(sx - midX) > (cx1 - cx0) * .2 ? "arm" : null;
+      if (type) limbs.push({ px: px, x: jx, y: jy, side: sx < midX ? -1 : 1, type: type });
+    }
+    if (!limbs.length) return whole;
+    function sprite(set) { var c = mk(w, h), g = c.getContext("2d"), im = g.createImageData(w, h); for (var i = 0; i < n; i++) if (set[i]) { im.data[i * 4] = src[i * 4]; im.data[i * 4 + 1] = src[i * 4 + 1]; im.data[i * 4 + 2] = src[i * 4 + 2]; im.data[i * 4 + 3] = src[i * 4 + 3] } g.putImageData(im, 0, 0); return c }
+    limbs.forEach(function (l) {
+      var own = new Uint8Array(n); l.px.forEach(function (q) { own[q] = 1; body[q] = 0 });
+      var reach = near(own, w, h, half + 2), R = half * 2.5; // a little overlap at the joint hides the seam
+      for (var i = 0; i < n; i++) if (core[i] && reach[i] && Math.hypot(i % w - l.x, ((i / w) | 0) - l.y) < R) own[i] = 1;
+      l.img = sprite(own); delete l.px;
+    });
+    return { core: sprite(body), limbs: limbs };
   }
   function pose(act, t) {
     var p = { leg: 0, ph: 0, armL: 0, armR: 0, head: Math.sin(t * 1.6) * .04, lift: 0, sq: Math.sin(t * 2.4) * .012, lean: 0 };
@@ -136,40 +186,16 @@
     else if (act === "wave") { p.armR = 1.05 + Math.sin(t * 9) * .4; p.head = .1 + Math.sin(t * 3) * .04 }
     return p;
   }
-  function deform(u, v, iw, ih, c, p) {
-    var x = u * iw, y = v * ih, du = u - c;
-    function rot(px, py, a) { var s = Math.sin(a), k = Math.cos(a), dx = x - px, dy = y - py; x = px + dx * k - dy * s; y = py + dx * s + dy * k }
-    var wl = ss(.64, .86, v), side = Math.max(-1, Math.min(1, du / .09));
-    if (wl && p.leg) { rot(c * iw, .66 * ih, side * Math.sin(p.ph) * p.leg * wl); y -= Math.max(0, side * Math.sin(p.ph)) * ih * .045 * wl }
-    var sd = du < 0 ? -1 : 1, wa = ss(.16, .42, Math.abs(du)) * (1 - ss(.62, .82, v)) * ss(.08, .3, v), raise = sd < 0 ? p.armL : p.armR;
-    if (wa && raise) rot((c + sd * .16) * iw, .48 * ih, -sd * raise * wa);
-    var wh = (1 - ss(.26, .44, v)) * (1 - wa);
-    if (wh) rot(c * iw, .36 * ih, p.head * wh);
-    return [x, y];
-  }
-  function tri(g, img, s, d) {
-    var mx = (d[0][0] + d[1][0] + d[2][0]) / 3, my = (d[0][1] + d[1][1] + d[2][1]) / 3;
-    g.save(); g.beginPath();
-    for (var i = 0; i < 3; i++) { var dx = d[i][0] - mx, dy = d[i][1] - my, l = Math.hypot(dx, dy) || 1, X = d[i][0] + dx / l * .9, Y = d[i][1] + dy / l * .9; i ? g.lineTo(X, Y) : g.moveTo(X, Y) }
-    g.closePath(); g.clip();
-    var u0 = s[0][0], v0 = s[0][1], u1 = s[1][0] - u0, v1 = s[1][1] - v0, u2 = s[2][0] - u0, v2 = s[2][1] - v0, den = u1 * v2 - u2 * v1;
-    var x1 = d[1][0] - d[0][0], y1 = d[1][1] - d[0][1], x2 = d[2][0] - d[0][0], y2 = d[2][1] - d[0][1];
-    var a = (x1 * v2 - x2 * v1) / den, b = (y1 * v2 - y2 * v1) / den, c = (x2 * u1 - x1 * u2) / den, e = (y2 * u1 - y1 * u2) / den;
-    g.transform(a, b, c, e, d[0][0] - a * u0 - c * v0, d[0][1] - b * u0 - e * v0);
-    var bx = Math.max(0, Math.min(s[0][0], s[1][0], s[2][0]) - 2), by = Math.max(0, Math.min(s[0][1], s[1][1], s[2][1]) - 2);
-    var bw = Math.min(img.width - bx, Math.abs(u1) + Math.abs(u2) + 4), bh = Math.min(img.height - by, Math.abs(v1) + Math.abs(v2) + 4);
-    g.drawImage(img, bx, by, bw, bh, bx, by, bw, bh);
-    g.restore();
-  }
   function puppet(g, t) {
-    var img = S.cut.img, iw = img.width, ih = img.height, p = pose(S.act, t), pts = [];
-    for (var j = 0; j <= ROWS; j++) for (var i = 0; i <= COLS; i++) pts.push(deform(i / COLS, j / ROWS, iw, ih, S.cut.cx, p));
-    S.cells.forEach(function (q) {
-      var i = q[0], j = q[1], a = j * (COLS + 1) + i, b = a + 1, c = a + COLS + 1, e = c + 1;
-      var sx = i * iw / COLS, sy = j * ih / ROWS, ex = (i + 1) * iw / COLS, ey = (j + 1) * ih / ROWS;
-      tri(g, img, [[sx, sy], [ex, sy], [sx, ey]], [pts[a], pts[b], pts[c]]);
-      tri(g, img, [[ex, sy], [ex, ey], [sx, ey]], [pts[b], pts[e], pts[c]]);
+    var img = S.cut.img, p = pose(S.act, t), rig = S.parts;
+    rig.limbs.forEach(function (l) {
+      var a = 0, up = 0;
+      if (l.type === "arm") a = -l.side * (l.side < 0 ? p.armL : p.armR);
+      else if (l.type === "leg") { a = l.side * Math.sin(p.ph) * p.leg * .8; up = Math.max(0, l.side * Math.sin(p.ph)) * img.height * .03 * (p.leg ? 1 : 0) }
+      else a = Math.sin(t * 3 + l.side) * .08 + p.head * .6;
+      g.save(); g.translate(l.x, l.y - up); g.rotate(a); g.drawImage(l.img, -l.x, -l.y); g.restore();
     });
+    g.drawImage(rig.core, 0, 0);
     return p;
   }
 
@@ -219,12 +245,12 @@
     }
     cx.save(); cx.translate(X, Y); cx.rotate(p.lean); cx.scale(sc * flip * (1 - p.sq), sc * (1 + p.sq)); cx.translate(-S.cut.cx * img.width, -img.height);
     if (cx.shadowBlur > 0) cx.drawImage(img, 0, 0); // one clean glow behind, not one per mesh triangle
-    cx.shadowBlur = 0; puppet(cx, t); cx.restore();
+    cx.shadowBlur = 0; puppet(cx, t); cx.restore(); cx.shadowBlur = 0; // restore() brings the intro glow back
     S.hit = { x: X, y: Y - img.height * sc / 2, rx: img.width * sc / 2, ry: img.height * sc / 2 };
 
     S.fx = S.fx.filter(function (f) { f.l -= dt; f.vy += h * .9 * dt; f.x += f.vx * dt; f.y += f.vy * dt; cx.fillStyle = f.c; cx.fillRect(f.x, f.y, w * .012, w * .02); return f.l > 0 });
     cx.fillStyle = S.theme === "night" ? "rgba(255,255,255,.55)" : "rgba(20,15,40,.45)"; cx.font = "600 " + Math.round(w * .032) + "px Georgia,serif"; cx.textAlign = "center";
-    cx.fillText((S.name ? S.name + "  ·  " : "") + "made alive by Phraortes", w / 2, h * .815);
+    cx.fillText((S.name ? S.name + "  ·  " : "") + "made alive by Phraortes", w / 2, h * .05);
   }
 
   /* ───────── talking ───────── */
@@ -322,7 +348,7 @@
     clear();
     cv = el("canvas", "st"); var dpr = Math.min(2, W.devicePixelRatio || 1); ov.insertBefore(cv, ov.firstChild);
     cv.width = Math.round(cv.clientWidth * dpr); cv.height = Math.round(cv.clientHeight * dpr); cx = cv.getContext("2d");
-    S = { photo: photo, cut: cut, cells: makeCells(cut.img), act: "idle", x: .5, dir: 1, jump: -9, born: performance.now() / 1000, theme: "night", fx: [], lang: "fa", name: "" };
+    S = { photo: photo, cut: cut, parts: makeParts(cut.img), act: "idle", x: .5, dir: 1, jump: -9, born: performance.now() / 1000, theme: "night", fx: [], lang: "fa", name: "" };
     var bar = el("div", "bar", '<div class="row" data-extra></div><div class="row" data-a></div><div class="row" data-b></div>');
     var add = function (row, label, fn) { var b = el("button", "", label); b.type = "button"; b.onclick = function () { hap(); fn(b) }; bar.querySelector(row).appendChild(b); return b };
     [["walk", "Walk"], ["dance", "Dance"], ["wave", "Wave"], ["jump", "Jump"]].forEach(function (a) {
