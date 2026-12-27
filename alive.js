@@ -1294,7 +1294,7 @@
   var CUTS = { intro: [0, 10.4167], idle: [10.4167, 12.5], wave: [12.5, 17.4167], talk: [17.4167, 21.25], dance: [21.25, 28.25] };
   function loadClip() {
     if (clip) return clip;
-    var v = D.createElement("video"); v.muted = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", ""); v.preload = "auto"; v.src = "lumi3.mp4";
+    var v = D.createElement("video"); v.muted = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", ""); v.preload = "auto"; v.src = "ad2196e1-78d8-4e3e-b35a-620620bb6703.mp4";
     v.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none"; D.body.appendChild(v);
     v.onerror = function () { v.broken = true }; try { v.load() } catch (e) { }
     return clip = v;

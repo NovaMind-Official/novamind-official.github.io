@@ -14,7 +14,7 @@
   function svg(d, w) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (w || 1.7) + '" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>" }
   /* id, english, persian, icon, tool names. A tool not listed here lands in "Work". */
   var CATS = [
-    ["make", "Create", "ساخت", svg('<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>'), ["Living drawing", "Call the King", "Create image", "Image Studio", "Make video", "Video Studio", "Doc Studio", "3D inside", "Canvas", "Templates"]],
+    ["make", "Create", "ساخت", svg('<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>'), ["Wonder lab", "Living drawing", "Call the King", "Create image", "Image Studio", "Make video", "Video Studio", "Doc Studio", "3D inside", "Canvas", "Templates"]],
     ["see", "Camera & labs", "دوربین و آزمایشگاه", svg('<rect x="3" y="7" width="18" height="13" rx="4"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8.5 7l1.5-3h4l1.5 3"/>'), ["Treasure hunt", "Magic hand", "Live camera", "Lens", "Photo Solve", "Sim lab", "Space lab", "Dice lab"]],
     ["study", "Study", "درس", svg('<path d="M2 9l10-5 10 5-10 5zM6 11.5V17c3.5 2.5 8.500 2.500 12 0v-5.500"/>'), ["Exam Mode", "Daily Challenge", "Lab Report", "Review", "Focus Timer", "Study Together"]],
     ["work", "Work", "کار", svg('<rect x="3" y="8" width="18" height="12" rx="3"/><path d="M9 8V5h6v3M3 13h18"/>'), ["Deep Research", "Analyze Data", "Projects", "Tasks", "Build", "Agent Studio", "Agent Pro", "Live Dashboard", "Workspace"]],
@@ -132,3 +132,6 @@
   W.PHR_TM = { render: render, rebuild: function () { render() } };
   (function wait(n) { if (!build() && n < 80) setTimeout(function () { wait(n + 1) }, 150) })(0);
 })();
+
+/* Wonder lab loads from here, so index.html stays as it is */
+(function () { var s = document.createElement("script"); s.src = "wonder.js"; document.head.appendChild(s) })();
